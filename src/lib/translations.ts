@@ -42,7 +42,10 @@ export const translations = {
     aiExpertDesc: "Ask any questions about crops, pests, or fertilizers.",
     dosage: "Dosage",
     timing: "Timing",
-    notes: "Important Notes"
+    notes: "Important Notes",
+    scanLeaf: "Scan Leaf",
+    checkLeaf: "Check Leaf",
+    retakePhoto: "Retake Photo"
   },
   hi: {
     appName: "किसान मित्र",
@@ -84,7 +87,10 @@ export const translations = {
     aiExpertDesc: "फसलों या उर्वरकों के बारे में पूछें।",
     dosage: "खुराक",
     timing: "समय",
-    notes: "महत्वपूर्ण नोट्स"
+    notes: "महत्वपूर्ण नोट्स",
+    scanLeaf: "पत्ती स्कैन करें",
+    checkLeaf: "पत्ती की जाँच करें",
+    retakePhoto: "फिर से फोटो लें"
   },
   te: {
     appName: "కిసాన్ మిత్ర",
@@ -126,6 +132,9 @@ export const translations = {
     aiExpertDesc: "పంటల గురించి ప్రశ్నలు అడగండి.",
     dosage: "మోతాదు",
     timing: "సమయం",
-    notes: "ముఖ్య గమనికలు"
+    notes: "ముఖ్య గమనికలు",
+    scanLeaf: "ఆకును స్కాన్ చేయండి",
+    checkLeaf: "ఆకును తనిఖీ చేయండి",
+    retakePhoto: "మళ్ళీ ఫోటో తీయండి"
   }
 };

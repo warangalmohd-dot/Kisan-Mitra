@@ -4,7 +4,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, Camera, Upload, Loader2, Volume2, MessageSquare, AlertCircle, ShieldCheck, RefreshCcw } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, Loader2, Volume2, MessageSquare, AlertCircle, ShieldCheck, RefreshCcw, Check } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,12 +16,14 @@ import { useLanguage } from '@/components/language-context';
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
 
+type ScanStep = 'upload' | 'review' | 'analyzing' | 'result';
+
 export default function ScanPage() {
   const { language, t } = useLanguage();
   const { user } = useUser();
   const firestore = useFirestore();
   const [image, setImage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState<ScanStep>('upload');
   const [fetchingRecs, setFetchingRecs] = useState(false);
   const [diagnosis, setDiagnosis] = useState<DetectPlantDiseaseFromImageOutput | null>(null);
   const [recommendations, setRecommendations] = useState<GenerateTreatmentRecommendationsOutput | null>(null);
@@ -34,28 +36,29 @@ export default function ScanPage() {
       reader.onload = (e) => {
         const dataUri = e.target?.result as string;
         setImage(dataUri);
-        processImage(dataUri);
+        setStep('review');
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const processImage = async (dataUri: string) => {
-    setLoading(true);
+  const processImage = async () => {
+    if (!image) return;
+    setStep('analyzing');
     setDiagnosis(null);
     setRecommendations(null);
     try {
-      const result = await detectPlantDiseaseFromImage({ photoDataUri: dataUri });
+      const result = await detectPlantDiseaseFromImage({ photoDataUri: image });
       setDiagnosis(result);
+      setStep('result');
     } catch (error) {
       console.error("Diagnosis failed", error);
-    } finally {
-      setLoading(false);
+      setStep('upload');
     }
   };
 
   useEffect(() => {
-    if (diagnosis) {
+    if (diagnosis && step === 'result') {
       const fetchRecs = async () => {
         setFetchingRecs(true);
         try {
@@ -92,7 +95,7 @@ export default function ScanPage() {
       };
       fetchRecs();
     }
-  }, [diagnosis, language, user, firestore, image]);
+  }, [diagnosis, step, language, user, firestore, image]);
 
   const speak = (text: string) => {
     if ('speechSynthesis' in window) {
@@ -109,22 +112,25 @@ export default function ScanPage() {
     setImage(null);
     setDiagnosis(null);
     setRecommendations(null);
+    setStep('upload');
   };
 
   return (
-    <div className="min-h-screen bg-[#fcfcf9] pb-24">
-      <header className="sticky top-0 z-50 bg-[#587e32] text-white p-4 flex items-center gap-3 shadow-md">
-        <Link href="/">
-          <Button variant="ghost" size="icon" className="text-white hover:bg-white/10 rounded-full">
-            <ArrowLeft className="h-6 w-6" />
-          </Button>
-        </Link>
-        <h1 className="text-xl font-bold">{t.appName}</h1>
+    <div className={`min-h-screen ${step === 'review' || step === 'analyzing' ? 'bg-black' : 'bg-[#fcfcf9]'} pb-24 transition-colors duration-300`}>
+      <header className="sticky top-0 z-50 bg-[#587e32] text-white p-4 flex items-center justify-between shadow-md">
+        <div className="flex items-center gap-3">
+          <Link href="/">
+            <Button variant="ghost" size="icon" className="text-white hover:bg-white/10 rounded-full bg-white/10 h-10 w-10">
+              <ArrowLeft className="h-6 w-6" />
+            </Button>
+          </Link>
+          <h1 className="text-xl font-bold">{step === 'review' ? t.scanLeaf : t.appName}</h1>
+        </div>
       </header>
 
-      <main className="p-4 max-w-2xl mx-auto space-y-6">
-        {!image && (
-          <div className="space-y-6 pt-10">
+      <main className="max-w-2xl mx-auto h-full">
+        {step === 'upload' && (
+          <div className="p-4 space-y-6 pt-10">
             <div className="text-center space-y-2">
               <h2 className="text-3xl font-black text-[#587e32] tracking-tight">{t.checkPlant}</h2>
               <p className="text-muted-foreground font-medium">{t.takePhoto}</p>
@@ -157,23 +163,48 @@ export default function ScanPage() {
           </div>
         )}
 
-        {image && loading && (
-          <div className="flex flex-col items-center justify-center py-20 gap-4">
-            <div className="relative">
-              <Loader2 className="h-16 w-16 text-[#587e32] animate-spin" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <RefreshCcw className="h-6 w-6 text-[#587e32]/40" />
-              </div>
+        {step === 'review' && image && (
+          <div className="fixed inset-0 pt-16 flex flex-col bg-black">
+            <div className="flex-1 relative w-full">
+              <Image src={image} alt="Review" fill className="object-contain" />
             </div>
-            <div className="text-center">
-              <h3 className="text-2xl font-black text-[#587e32]">{t.analyzing}</h3>
-              <p className="text-muted-foreground font-medium">{t.analyzingDesc}</p>
+            <div className="bg-white rounded-t-[3rem] p-8 space-y-4 shadow-[0_-10px_40px_rgba(0,0,0,0.3)]">
+              <Button 
+                className="w-full h-16 rounded-2xl bg-[#facc15] hover:bg-[#eab308] text-[#587e32] font-black text-xl gap-3 shadow-xl border-none"
+                onClick={processImage}
+              >
+                <Check className="h-6 w-6" strokeWidth={3} />
+                {t.checkLeaf}
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full h-16 rounded-2xl border-none bg-white font-black text-xl text-red-500 gap-3 shadow-sm hover:bg-red-50"
+                onClick={handleReset}
+              >
+                <RefreshCcw className="h-6 w-6" strokeWidth={3} />
+                {t.retakePhoto}
+              </Button>
             </div>
           </div>
         )}
 
-        {image && diagnosis && !loading && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        {step === 'analyzing' && (
+          <div className="flex flex-col items-center justify-center min-h-[80vh] gap-4 p-4 text-white">
+            <div className="relative">
+              <Loader2 className="h-24 w-24 text-[#facc15] animate-spin" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <RefreshCcw className="h-10 w-10 text-[#facc15]/40" />
+              </div>
+            </div>
+            <div className="text-center space-y-2">
+              <h3 className="text-3xl font-black text-[#facc15]">{t.analyzing}</h3>
+              <p className="text-white/60 font-medium text-lg">{t.analyzingDesc}</p>
+            </div>
+          </div>
+        )}
+
+        {step === 'result' && image && diagnosis && (
+          <div className="p-4 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <Card className="overflow-hidden rounded-[2.5rem] border-none shadow-xl bg-white">
               <div className="relative aspect-video w-full">
                 <Image src={image} alt="Diagnosis" fill className="object-cover" />
@@ -256,11 +287,6 @@ export default function ScanPage() {
                           </CardContent>
                         </Card>
                       ))}
-                      {recommendations.recommendations.filter(r => r.type === type).length === 0 && (
-                        <div className="p-8 text-center bg-white rounded-3xl opacity-50">
-                          <p className="font-bold text-muted-foreground">No {type} solutions found.</p>
-                        </div>
-                      )}
                   </TabsContent>
                 ))}
               </Tabs>
