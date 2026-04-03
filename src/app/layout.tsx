@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'CropPulse AI - Plant Disease Detection',
+  title: 'Kisan Mitra AI - Expert Plant Care',
   description: 'AI-powered plant disease detection and treatment for farmers.',
 };
 
