@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from 'react';
@@ -28,10 +29,18 @@ export function ChatbotInterface({
   treatmentRecommendations,
   language
 }: ChatbotInterfaceProps) {
+  const isGeneral = diseaseName === "General Inquiry";
+  
   const welcomeMessages: Record<string, string> = {
-    en: "Hello! I am Kisan Mitra, your AI crop expert. I see your plant has " + diseaseName + ". How can I help you today?",
-    hi: "नमस्ते! मैं किसान मित्र हूँ, आपका AI फसल विशेषज्ञ। आपके पौधे में " + diseaseName + " की पहचान हुई है। मैं आपकी कैसे मदद कर सकता हूँ?",
-    te: "నమస్కారం! నేను కిసాన్ మిత్రను, మీ AI పంట నిపుణుడిని. మీ మొక్కకు " + diseaseName + " ఉన్నట్లు నేను గమనించాను. ఈ రోజు నేను మీకు ఎలా సహాయపడగలను?"
+    en: isGeneral 
+      ? "Hello! I am Kisan Mitra. How can I help you with your crops today?"
+      : `I am Kisan Mitra. I see your plant has ${diseaseName}. How can I help you treat it?`,
+    hi: isGeneral
+      ? "नमस्ते! मैं किसान मित्र हूँ। मैं आज आपकी फसलों में कैसे मदद कर सकता हूँ?"
+      : `मैं किसान मित्र हूँ। आपके पौधे में ${diseaseName} की पहचान हुई है। मैं इलाज में आपकी क्या मदद कर सकता हूँ?`,
+    te: isGeneral
+      ? "నమస్కారం! నేను కిసాన్ మిత్రను. ఈ రోజు నేను మీ పంటలకు ఎలా సహాయపడగలను?"
+      : `నేను కిసాన్ మిత్రను. మీ మొక్కకు ${diseaseName} ఉన్నట్లు గమనించాను. దీని చికిత్సలో నేను మీకు ఎలా సహాయపడగలను?`
   };
 
   const [messages, setMessages] = useState<Message[]>([
@@ -69,7 +78,7 @@ export function ChatbotInterface({
 
   const speakMessage = (text: string) => {
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel(); // Stop any current speech
+      window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       const langMap: Record<string, string> = { 
         en: 'en-US', 
@@ -78,13 +87,13 @@ export function ChatbotInterface({
         ur: 'ur-PK' 
       };
       utterance.lang = langMap[language] || 'en-US';
-      utterance.rate = 0.9; // Slightly slower for better clarity
+      utterance.rate = 0.95;
       window.speechSynthesis.speak(utterance);
     }
   };
 
   const suggestionQuestions = {
-    en: ["Is it safe to eat?", "Will it spread?", "Where to buy?", "Home remedies?"],
+    en: ["Is it safe to eat?", "Will it spread?", "Where to buy medicine?", "Home remedies?"],
     hi: ["क्या यह खाने के लिए सुरक्षित है?", "क्या यह फैलेगा?", "दवा कहाँ से खरीदें?", "घरेलू उपचार?"],
     te: ["ఇది తినడం సురక్షితమేనా?", "ఇది వ్యాపిస్తుందా?", "మందులు ఎక్కడ కొనాలి?", "ఇంటి చిట్కాలు?"]
   };
@@ -92,48 +101,50 @@ export function ChatbotInterface({
   const suggestions = suggestionQuestions[language as keyof typeof suggestionQuestions] || suggestionQuestions['en'];
 
   return (
-    <Card className="rounded-3xl border-primary/10 overflow-hidden shadow-lg bg-white">
+    <Card className="rounded-[2.5rem] border-none overflow-hidden shadow-xl bg-white">
       <CardContent className="p-0">
-        <ScrollArea className="h-[400px] p-4">
-          <div className="space-y-4">
+        <ScrollArea className="h-[450px] p-6">
+          <div className="space-y-6">
             {messages.map((msg, i) => (
-              <div key={i} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'user' ? 'bg-[#587e32]' : 'bg-[#facc15]'}`}>
-                  {msg.role === 'user' ? <User className="text-white w-5 h-5" /> : <Bot className="text-[#587e32] w-5 h-5" />}
+              <div key={i} className={`flex gap-4 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${msg.role === 'user' ? 'bg-[#587e32]' : 'bg-[#facc15]'}`}>
+                  {msg.role === 'user' ? <User className="text-white w-6 h-6" /> : <Bot className="text-[#587e32] w-6 h-6" />}
                 </div>
-                <div className={`p-3 rounded-2xl max-w-[80%] shadow-sm ${msg.role === 'user' ? 'bg-[#587e32] text-white rounded-tr-none' : 'bg-secondary text-foreground rounded-tl-none'}`}>
-                  <p className="text-sm leading-relaxed">{msg.content}</p>
+                <div className={`p-4 rounded-[1.5rem] max-w-[85%] shadow-sm ${msg.role === 'user' ? 'bg-[#587e32] text-white rounded-tr-none' : 'bg-muted text-foreground rounded-tl-none border border-[#587e32]/5'}`}>
+                  <p className="text-sm font-medium leading-relaxed">{msg.content}</p>
                   {msg.role === 'bot' && (
-                    <Button variant="ghost" size="icon" className="h-6 w-6 mt-2 text-[#587e32] hover:bg-white/20" onClick={() => speakMessage(msg.content)}>
-                      <Volume2 className="h-4 w-4" />
+                    <Button variant="ghost" size="icon" className="h-8 w-8 mt-3 text-[#587e32] hover:bg-[#587e32]/10 rounded-full" onClick={() => speakMessage(msg.content)}>
+                      <Volume2 className="h-5 w-5" />
                     </Button>
                   )}
                 </div>
               </div>
             ))}
             {loading && (
-              <div className="flex gap-3">
-                <div className="w-8 h-8 rounded-full bg-[#facc15] flex items-center justify-center animate-pulse">
-                  <Bot className="text-[#587e32] w-5 h-5" />
+              <div className="flex gap-4">
+                <div className="w-10 h-10 rounded-2xl bg-[#facc15] flex items-center justify-center animate-pulse">
+                  <Bot className="text-[#587e32] w-6 h-6" />
                 </div>
-                <div className="bg-secondary p-4 rounded-2xl rounded-tl-none flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#587e32]" />
-                  <span className="text-xs font-medium italic">Kisan Mitra is typing...</span>
+                <div className="bg-muted p-5 rounded-[1.5rem] rounded-tl-none flex items-center gap-3">
+                  <div className="flex gap-1">
+                    <span className="w-2 h-2 bg-[#587e32]/40 rounded-full animate-bounce"></span>
+                    <span className="w-2 h-2 bg-[#587e32]/40 rounded-full animate-bounce [animation-delay:0.2s]"></span>
+                    <span className="w-2 h-2 bg-[#587e32]/40 rounded-full animate-bounce [animation-delay:0.4s]"></span>
+                  </div>
                 </div>
               </div>
             )}
           </div>
         </ScrollArea>
 
-        {/* Suggestions */}
-        <div className="p-4 border-t bg-muted/30">
+        <div className="p-4 border-t bg-muted/20">
           <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
             {suggestions.map((q, i) => (
               <Button 
                 key={i} 
                 variant="outline" 
                 size="sm" 
-                className="whitespace-nowrap rounded-full text-xs h-8 border-primary/20 bg-white hover:bg-primary/5"
+                className="whitespace-nowrap rounded-full text-[10px] font-black uppercase h-9 border-[#587e32]/20 bg-white hover:bg-[#587e32]/5 text-[#587e32]"
                 onClick={() => sendMessage(q)}
                 disabled={loading}
               >
@@ -143,24 +154,23 @@ export function ChatbotInterface({
           </div>
         </div>
 
-        {/* Input area */}
-        <div className="p-4 border-t flex gap-2 items-center bg-white">
-          <Button variant="outline" size="icon" className="rounded-full shrink-0 border-primary/20 text-[#587e32] hover:bg-primary/5">
-            <Mic className="h-5 w-5" />
+        <div className="p-4 border-t flex gap-3 items-center bg-white">
+          <Button variant="outline" size="icon" className="rounded-full shrink-0 border-[#587e32]/20 text-[#587e32] hover:bg-[#587e32]/5 h-12 w-12">
+            <Mic className="h-6 w-6" />
           </Button>
           <Input 
-            placeholder={language === 'hi' ? 'अपना प्रश्न पूछें...' : language === 'te' ? 'మీ ప్రశ్నను అడగండి...' : 'Ask your question...'} 
-            className="rounded-full h-12 bg-muted/50 border-none px-6 focus-visible:ring-[#587e32]"
+            placeholder={language === 'hi' ? 'अपना प्रश्न पूछें...' : language === 'te' ? 'మీ ప్రశ్నను అడగండి...' : 'Ask Kisan Mitra...'} 
+            className="rounded-full h-12 bg-muted/50 border-none px-6 font-medium focus-visible:ring-[#587e32]"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
           />
           <Button 
-            className="rounded-full h-12 w-12 p-0 bg-[#587e32] hover:bg-[#466528] shadow-md shrink-0"
+            className="rounded-full h-12 w-12 p-0 bg-[#587e32] hover:bg-[#466528] shadow-lg shrink-0 transition-transform active:scale-95"
             onClick={() => sendMessage()}
             disabled={loading}
           >
-            <Send className="h-5 w-5" />
+            <Send className="h-6 w-6" />
           </Button>
         </div>
       </CardContent>
