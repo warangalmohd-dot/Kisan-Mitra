@@ -2,93 +2,158 @@
 'use client';
 
 import Link from 'next/link';
-import { Camera, History, MessageSquare, LayoutDashboard, Globe, ChevronDown, CloudSun, Upload } from 'lucide-react';
+import Image from 'next/image';
+import { Camera, History, MessageCircle, Home as HomeIcon, Globe, ChevronDown, CloudSun, Upload, Leaf, ChevronRight, ScanLine } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useState } from 'react';
+import { useUser, useCollection, useFirestore } from '@/firebase';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { useMemoFirebase } from '@/firebase/provider';
 
 export default function Home() {
-  const [language, setLanguage] = useState('Eng');
+  const [language, setLanguage] = useState('English');
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const historyQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(
+      collection(firestore, 'users', user.uid, 'diagnosisHistory'),
+      orderBy('diagnosisDateTime', 'desc'),
+      limit(1)
+    );
+  }, [firestore, user]);
+
+  const { data: recentHistory, isLoading } = useCollection(historyQuery);
 
   return (
-    <div className="flex flex-col min-h-screen bg-background pb-24">
-      {/* Header Section from Sketch */}
-      <header className="p-6 pt-10 flex justify-between items-center">
-        <h1 className="text-2xl font-black tracking-tighter text-primary">KISAN MITRA</h1>
-        <Button variant="outline" size="sm" className="rounded-xl gap-2 border-primary/20">
-          <Globe className="h-4 w-4" />
-          <span className="text-xs font-bold uppercase">{language}</span>
-          <ChevronDown className="h-3 w-3 opacity-50" />
-        </Button>
-      </header>
+    <div className="flex flex-col min-h-screen bg-[#fcfcf9] pb-24">
+      {/* Header Section - Dark Green */}
+      <header className="bg-[#587e32] pt-12 pb-20 px-6 rounded-b-[3rem] shadow-lg relative">
+        <div className="flex justify-between items-start mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-white tracking-tight">Kisan Mitra AI</h1>
+            <p className="text-white/80 text-sm mt-1">Welcome back, Farmer</p>
+          </div>
+          <Button variant="ghost" size="sm" className="rounded-full bg-black/10 text-white border-white/20 gap-2 hover:bg-black/20">
+            <Globe className="h-4 w-4" />
+            <span className="text-xs font-semibold">{language}</span>
+            <ChevronDown className="h-3 w-3" />
+          </Button>
+        </div>
 
-      <main className="px-6 flex-1 space-y-8">
-        {/* News/Weather Area from Sketch */}
-        <Card className="rounded-3xl border-none shadow-sm bg-accent/10">
-          <CardContent className="p-6 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="bg-white p-3 rounded-2xl shadow-sm">
-                <CloudSun className="text-orange-500 h-8 w-8" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-muted-foreground uppercase">Today's Forecast</p>
-                <h2 className="text-2xl font-bold">32°C Sunny</h2>
-              </div>
+        {/* Weather Card - Floats inside header */}
+        <Card className="rounded-3xl border-none shadow-sm bg-white/10 backdrop-blur-md text-white">
+          <CardContent className="p-5 flex items-center gap-4">
+            <div className="bg-yellow-400/20 p-2 rounded-2xl">
+              <CloudSun className="text-yellow-400 h-10 w-10" />
             </div>
-            <div className="text-right text-xs font-medium text-muted-foreground">
-              Clear sky<br />No rain expected
+            <div>
+              <p className="text-xs font-medium text-white/70">Today's Weather</p>
+              <h2 className="text-2xl font-bold">28°C • Sunny</h2>
             </div>
           </CardContent>
         </Card>
+      </header>
 
-        {/* Central Upload Button from Sketch */}
-        <div className="flex flex-col items-center justify-center py-10 gap-6">
-          <Link href="/scan" className="w-full">
-            <Button className="w-full h-32 rounded-[2.5rem] bg-primary hover:bg-primary/90 text-white flex flex-col gap-3 shadow-2xl shadow-primary/20 border-none transition-transform active:scale-95">
-              <Upload className="h-10 w-10" />
-              <span className="text-xl font-black uppercase tracking-widest">upload photo</span>
-            </Button>
+      <main className="px-6 -mt-10 space-y-6 relative z-10">
+        {/* Main Scan Button - Yellow */}
+        <Link href="/scan" className="block">
+          <Button className="w-full h-20 rounded-3xl bg-[#facc15] hover:bg-[#eab308] text-[#587e32] flex items-center justify-center gap-3 shadow-xl border-none transition-transform active:scale-95 group">
+            <div className="bg-white/30 p-2 rounded-xl group-hover:bg-white/40 transition-colors">
+              <Camera className="h-8 w-8" />
+            </div>
+            <span className="text-xl font-black uppercase tracking-tight">Scan Plant Disease</span>
+          </Button>
+        </Link>
+
+        {/* Action Grid */}
+        <div className="grid grid-cols-2 gap-4">
+          <Link href="/scan">
+            <Card className="p-6 rounded-3xl border-none bg-white shadow-md flex flex-col items-center gap-3 active:scale-95 transition-all">
+              <div className="bg-blue-50 p-3 rounded-2xl">
+                <Upload className="h-6 w-6 text-blue-500" />
+              </div>
+              <span className="font-bold text-[#587e32]">Upload</span>
+            </Card>
           </Link>
-          <p className="text-sm text-muted-foreground font-medium">Capture or upload leaf photo for instant diagnosis</p>
+          <Link href="/history">
+            <Card className="p-6 rounded-3xl border-none bg-white shadow-md flex flex-col items-center gap-3 active:scale-95 transition-all">
+              <div className="bg-orange-50 p-3 rounded-2xl">
+                <History className="h-6 w-6 text-orange-500" />
+              </div>
+              <span className="font-bold text-[#587e32]">Records</span>
+            </Card>
+          </Link>
         </div>
 
-        {/* Quick Tips */}
+        {/* Seasonal Tip */}
+        <Card className="rounded-3xl border-none shadow-sm bg-white overflow-hidden group active:bg-gray-50 transition-colors">
+          <CardContent className="p-5 flex items-center justify-between gap-4">
+            <div className="bg-[#587e32]/10 p-3 rounded-2xl">
+              <Leaf className="h-6 w-6 text-[#587e32]" />
+            </div>
+            <div className="flex-1">
+              <h4 className="font-bold text-sm text-gray-900">Seasonal Tip</h4>
+              <p className="text-xs text-gray-500 leading-tight">Monsoon is coming. Ensure proper drainage for paddy crops.</p>
+            </div>
+            <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-gray-400" />
+          </CardContent>
+        </Card>
+
+        {/* Recent History Section */}
         <div className="space-y-4">
-          <h3 className="font-bold text-sm text-muted-foreground uppercase px-2">Quick Access</h3>
-          <div className="grid grid-cols-2 gap-4">
-             <Link href="/history">
-                <Card className="p-4 rounded-2xl border-none bg-white shadow-sm flex items-center gap-3">
-                   <History className="h-5 w-5 text-primary" />
-                   <span className="font-bold text-sm">Records</span>
-                </Card>
-             </Link>
-             <Link href="/scan">
-                <Card className="p-4 rounded-2xl border-none bg-white shadow-sm flex items-center gap-3">
-                   <Camera className="h-5 w-5 text-primary" />
-                   <span className="font-bold text-sm">Camera</span>
-                </Card>
-             </Link>
+          <div className="flex justify-between items-center px-1">
+            <h3 className="font-black text-lg text-gray-800 tracking-tight">Recent History</h3>
+            <Link href="/history" className="text-xs font-bold text-[#587e32] hover:underline">View All</Link>
+          </div>
+          
+          <div className="min-h-[200px] rounded-[2rem] border-2 border-dashed border-gray-100 flex flex-col items-center justify-center text-center p-8 bg-white/50">
+            {recentHistory && recentHistory.length > 0 ? (
+              <div className="w-full space-y-3">
+                 {recentHistory.map(item => (
+                   <Link key={item.id} href="/history" className="flex items-center gap-4 p-3 bg-white rounded-2xl shadow-sm">
+                      <div className="relative h-12 w-12 rounded-xl overflow-hidden shrink-0">
+                        <Image src={item.plantImageUrl || 'https://picsum.photos/seed/leaf/200/200'} alt={item.diseaseName} fill className="object-cover" />
+                      </div>
+                      <div className="text-left">
+                        <p className="font-bold text-sm text-[#587e32]">{item.diseaseName}</p>
+                        <p className="text-[10px] text-gray-400">{new Date(item.diagnosisDateTime).toLocaleDateString()}</p>
+                      </div>
+                   </Link>
+                 ))}
+              </div>
+            ) : (
+              <>
+                <div className="bg-[#587e32]/5 p-5 rounded-full mb-4">
+                  <Leaf className="h-10 w-10 text-[#587e32]/20" />
+                </div>
+                <p className="text-sm font-bold text-gray-400">No records found</p>
+                <p className="text-xs text-gray-400 mt-1 max-w-[180px]">Try a different search or scan a new plant.</p>
+              </>
+            )}
           </div>
         </div>
       </main>
 
-      {/* Redesigned Bottom Navigation from Sketch */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-gray-100 flex justify-around p-4 shadow-[0_-8px_30px_rgba(0,0,0,0.04)] z-50">
-        <Link href="/" className="flex flex-col items-center gap-1 group">
-          <LayoutDashboard className="h-6 w-6 text-primary" />
-          <span className="text-[10px] font-bold text-primary">Home</span>
+      {/* Bottom Navigation */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex justify-around items-center p-3 shadow-2xl z-50">
+        <Link href="/" className="flex flex-col items-center gap-1">
+          <HomeIcon className="h-6 w-6 text-[#587e32]" />
+          <span className="text-[10px] font-bold text-[#587e32]">Home</span>
         </Link>
-        <Link href="/scan" className="flex flex-col items-center gap-1 group text-muted-foreground">
-          <Camera className="h-6 w-6 group-hover:text-primary transition-colors" />
-          <span className="text-[10px] font-bold">Scan</span>
+        <Link href="/scan" className="flex flex-col items-center gap-1 group">
+          <ScanLine className="h-6 w-6 text-gray-400 group-hover:text-[#587e32] transition-colors" />
+          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">Scan</span>
         </Link>
-        <Link href="/history" className="flex flex-col items-center gap-1 group text-muted-foreground">
-          <History className="h-6 w-6 group-hover:text-primary transition-colors" />
-          <span className="text-[10px] font-bold">History</span>
+        <Link href="/chat" className="flex flex-col items-center gap-1 group">
+          <MessageCircle className="h-6 w-6 text-gray-400 group-hover:text-[#587e32] transition-colors" />
+          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">Chat</span>
         </Link>
-        <Link href="/scan#chat" className="flex flex-col items-center gap-1 group text-muted-foreground">
-          <MessageSquare className="h-6 w-6 group-hover:text-primary transition-colors" />
-          <span className="text-[10px] font-bold">Chat</span>
+        <Link href="/history" className="flex flex-col items-center gap-1 group">
+          <History className="h-6 w-6 text-gray-400 group-hover:text-[#587e32] transition-colors" />
+          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">History</span>
         </Link>
       </nav>
     </div>
