@@ -26,6 +26,9 @@ const GenerateTreatmentRecommendationsInputSchema = z.object({
     .describe(
       'The general geographical location of the farmer, e.g., "Andhra Pradesh, India".'
     ),
+  language: z
+    .enum(['en', 'hi', 'te', 'ur'])
+    .describe('The language in which the recommendations should be provided.'),
 });
 export type GenerateTreatmentRecommendationsInput = z.infer<
   typeof GenerateTreatmentRecommendationsInputSchema
@@ -48,7 +51,7 @@ const GenerateTreatmentRecommendationsOutputSchema = z.object({
   generalAdvice: z
     .string()
     .describe(
-      'General friendly advice for the farmer in simple, local language and tone.'
+      'General friendly advice for the farmer in the specified language and tone.'
     ),
 });
 export type GenerateTreatmentRecommendationsOutput = z.infer<
@@ -65,7 +68,9 @@ const generateTreatmentRecommendationsPrompt = ai.definePrompt({
   name: 'generateTreatmentRecommendationsPrompt',
   input: {schema: GenerateTreatmentRecommendationsInputSchema},
   output: {schema: GenerateTreatmentRecommendationsOutputSchema},
-  prompt: `You are an experienced agricultural expert and a friendly advisor to farmers. Your goal is to provide clear, actionable, and personalized treatment recommendations for plant diseases. Speak in a simple, encouraging tone, using language that a local farmer would easily understand.
+  prompt: `You are an experienced agricultural expert and a friendly advisor to farmers. Your goal is to provide clear, actionable, and personalized treatment recommendations for plant diseases. Speak in a simple, encouraging tone.
+
+IMPORTANT: Your entire response (advice and solution details) MUST be in the {{{language}}} language. Use simple words that a local farmer would understand.
 
 The farmer's plant has been diagnosed with:
 Disease Name: {{{diseaseName}}}
@@ -76,19 +81,9 @@ Farmer's Location: {{{location}}}
 
 Based on this information, please provide both organic and chemical treatment recommendations. For each recommendation, specify the solution name, dosage, application timing, and any additional important notes. Also, include some overall friendly advice for the farmer.
 
-Ensure your language is simple and direct, like you're talking to a friend. For example: "Your plant has Leaf Blight. Don't worry. Spray neem oil every 5 days."
+Ensure your language is simple and direct. For example (if English): "Your plant has Leaf Blight. Don't worry. Spray neem oil every 5 days."
 
-Example Structure for a recommendation:
-- Organic Solution: Neem Oil
-  - Dosage: 10ml per liter of water
-  - Timing: Apply every 5-7 days in the morning until symptoms subside.
-  - Notes: Best applied in cool weather to avoid leaf burn.
-- Chemical Solution: Copper Oxychloride
-  - Dosage: 2.5 grams per liter of water
-  - Timing: Apply once every 10 days, avoiding flowering period.
-  - Notes: Wear protective gear.
-
-Provide a comprehensive and easy-to-follow treatment plan.`,
+Provide a comprehensive and easy-to-follow treatment plan in the specified language: {{{language}}}.`,
 });
 
 const generateTreatmentRecommendationsFlow = ai.defineFlow(
