@@ -14,7 +14,7 @@ const GenerateTreatmentRecommendationsInputSchema = z.object({
   diseaseName: z.string().describe('The name of the diagnosed plant disease.'),
   cropType: z.string().describe('The type of crop affected by the disease.'),
   severityLevel: z
-    .enum(['low', 'medium', 'high'])
+    .enum(['low', 'medium', 'high', 'severe'])
     .describe('The severity level of the plant disease.'),
   localWeatherConditions: z
     .string()
@@ -70,7 +70,7 @@ const generateTreatmentRecommendationsPrompt = ai.definePrompt({
   output: {schema: GenerateTreatmentRecommendationsOutputSchema},
   prompt: `You are an experienced agricultural expert and a friendly advisor to farmers. Your goal is to provide clear, actionable, and personalized treatment recommendations for plant diseases. Speak in a simple, encouraging tone.
 
-IMPORTANT: Your entire response (advice and solution details) MUST be in the {{{language}}} language. Use simple words that a local farmer would understand.
+IMPORTANTE: Your entire response (advice and solution details) MUST be in the {{{language}}} language. Use simple words that a local farmer would understand.
 
 The farmer's plant has been diagnosed with:
 Disease Name: {{{diseaseName}}}
