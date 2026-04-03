@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -10,6 +9,7 @@ import { useState } from 'react';
 import { useUser, useCollection, useFirestore } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/provider';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export default function Home() {
   const [language, setLanguage] = useState('English');
@@ -21,11 +21,17 @@ export default function Home() {
     return query(
       collection(firestore, 'users', user.uid, 'diagnosisHistory'),
       orderBy('diagnosisDateTime', 'desc'),
-      limit(1)
+      limit(3)
     );
   }, [firestore, user]);
 
   const { data: recentHistory, isLoading } = useCollection(historyQuery);
+
+  const languages = [
+    { name: 'English', code: 'en' },
+    { name: 'Hindi', code: 'hi' },
+    { name: 'Telugu', code: 'te' }
+  ];
 
   return (
     <div className="flex flex-col min-h-screen bg-[#fcfcf9] pb-24">
@@ -33,14 +39,25 @@ export default function Home() {
       <header className="bg-[#587e32] pt-12 pb-20 px-6 rounded-b-[3rem] shadow-lg relative">
         <div className="flex justify-between items-start mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-white tracking-tight">Kisan Mitra AI</h1>
-            <p className="text-white/80 text-sm mt-1">Welcome back, Farmer</p>
+            <h1 className="text-3xl font-bold text-white tracking-tight">Kisan Mitra</h1>
+            <p className="text-white/80 text-sm mt-1">Namaste, Farmer Friend</p>
           </div>
-          <Button variant="ghost" size="sm" className="rounded-full bg-black/10 text-white border-white/20 gap-2 hover:bg-black/20">
-            <Globe className="h-4 w-4" />
-            <span className="text-xs font-semibold">{language}</span>
-            <ChevronDown className="h-3 w-3" />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="rounded-full bg-black/10 text-white border-white/20 gap-2 hover:bg-black/20">
+                <Globe className="h-4 w-4" />
+                <span className="text-xs font-semibold">{language}</span>
+                <ChevronDown className="h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="rounded-xl">
+              {languages.map((lang) => (
+                <DropdownMenuItem key={lang.code} onClick={() => setLanguage(lang.name)}>
+                  {lang.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         {/* Weather Card - Floats inside header */}
@@ -50,8 +67,8 @@ export default function Home() {
               <CloudSun className="text-yellow-400 h-10 w-10" />
             </div>
             <div>
-              <p className="text-xs font-medium text-white/70">Today's Weather</p>
-              <h2 className="text-2xl font-bold">28°C • Sunny</h2>
+              <p className="text-xs font-medium text-white/70">Weather in your field</p>
+              <h2 className="text-2xl font-bold">30°C • Mostly Sunny</h2>
             </div>
           </CardContent>
         </Card>
@@ -64,7 +81,7 @@ export default function Home() {
             <div className="bg-white/30 p-2 rounded-xl group-hover:bg-white/40 transition-colors">
               <Camera className="h-8 w-8" />
             </div>
-            <span className="text-xl font-black uppercase tracking-tight">Scan Plant Disease</span>
+            <span className="text-xl font-black uppercase tracking-tight">Detect Disease</span>
           </Button>
         </Link>
 
@@ -75,7 +92,7 @@ export default function Home() {
               <div className="bg-blue-50 p-3 rounded-2xl">
                 <Upload className="h-6 w-6 text-blue-500" />
               </div>
-              <span className="font-bold text-[#587e32]">Upload</span>
+              <span className="font-bold text-[#587e32]">New Scan</span>
             </Card>
           </Link>
           <Link href="/history">
@@ -83,7 +100,7 @@ export default function Home() {
               <div className="bg-orange-50 p-3 rounded-2xl">
                 <History className="h-6 w-6 text-orange-500" />
               </div>
-              <span className="font-bold text-[#587e32]">Records</span>
+              <span className="font-bold text-[#587e32]">My Records</span>
             </Card>
           </Link>
         </div>
@@ -95,8 +112,8 @@ export default function Home() {
               <Leaf className="h-6 w-6 text-[#587e32]" />
             </div>
             <div className="flex-1">
-              <h4 className="font-bold text-sm text-gray-900">Seasonal Tip</h4>
-              <p className="text-xs text-gray-500 leading-tight">Monsoon is coming. Ensure proper drainage for paddy crops.</p>
+              <h4 className="font-bold text-sm text-gray-900">Expert Tip</h4>
+              <p className="text-xs text-gray-500 leading-tight">Spray Neem oil early morning to prevent pest infestation.</p>
             </div>
             <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-gray-400" />
           </CardContent>
@@ -105,22 +122,23 @@ export default function Home() {
         {/* Recent History Section */}
         <div className="space-y-4">
           <div className="flex justify-between items-center px-1">
-            <h3 className="font-black text-lg text-gray-800 tracking-tight">Recent History</h3>
+            <h3 className="font-black text-lg text-gray-800 tracking-tight">Recent Scans</h3>
             <Link href="/history" className="text-xs font-bold text-[#587e32] hover:underline">View All</Link>
           </div>
           
-          <div className="min-h-[200px] rounded-[2rem] border-2 border-dashed border-gray-100 flex flex-col items-center justify-center text-center p-8 bg-white/50">
+          <div className="min-h-[150px] rounded-[2rem] border-2 border-dashed border-gray-100 flex flex-col items-center justify-center text-center p-8 bg-white/50">
             {recentHistory && recentHistory.length > 0 ? (
               <div className="w-full space-y-3">
                  {recentHistory.map(item => (
-                   <Link key={item.id} href="/history" className="flex items-center gap-4 p-3 bg-white rounded-2xl shadow-sm">
+                   <Link key={item.id} href="/history" className="flex items-center gap-4 p-3 bg-white rounded-2xl shadow-sm border border-gray-50">
                       <div className="relative h-12 w-12 rounded-xl overflow-hidden shrink-0">
                         <Image src={item.plantImageUrl || 'https://picsum.photos/seed/leaf/200/200'} alt={item.diseaseName} fill className="object-cover" />
                       </div>
-                      <div className="text-left">
-                        <p className="font-bold text-sm text-[#587e32]">{item.diseaseName}</p>
+                      <div className="text-left flex-1">
+                        <p className="font-bold text-sm text-[#587e32] line-clamp-1">{item.diseaseName}</p>
                         <p className="text-[10px] text-gray-400">{new Date(item.diagnosisDateTime).toLocaleDateString()}</p>
                       </div>
+                      <ChevronRight className="h-4 w-4 text-gray-300" />
                    </Link>
                  ))}
               </div>
@@ -129,8 +147,8 @@ export default function Home() {
                 <div className="bg-[#587e32]/5 p-5 rounded-full mb-4">
                   <Leaf className="h-10 w-10 text-[#587e32]/20" />
                 </div>
-                <p className="text-sm font-bold text-gray-400">No records found</p>
-                <p className="text-xs text-gray-400 mt-1 max-w-[180px]">Try a different search or scan a new plant.</p>
+                <p className="text-sm font-bold text-gray-400">No scans yet</p>
+                <p className="text-xs text-gray-400 mt-1 max-w-[180px]">Scan your plant to get expert advice.</p>
               </>
             )}
           </div>

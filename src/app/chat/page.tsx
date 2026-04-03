@@ -1,12 +1,21 @@
-
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, MessageCircle, Home as HomeIcon, History, ScanLine } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Home as HomeIcon, History, ScanLine, Globe, ChevronDown } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { ChatbotInterface } from '@/components/chatbot-interface';
+import { useState } from 'react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export default function ChatPage() {
+  const [language, setLanguage] = useState<'en' | 'hi' | 'te'>('en');
+
+  const languageNames: Record<string, string> = {
+    en: 'English',
+    hi: 'Hindi',
+    te: 'Telugu'
+  };
+
   return (
     <div className="min-h-screen bg-[#fcfcf9] pb-24">
       <header className="sticky top-0 z-50 bg-[#587e32] text-white p-4 flex items-center justify-between shadow-md">
@@ -16,21 +25,35 @@ export default function ChatPage() {
               <ArrowLeft className="h-6 w-6" />
             </Button>
           </Link>
-          <h1 className="text-xl font-bold">Mitra Chat</h1>
+          <h1 className="text-xl font-bold">Kisan Mitra Chat</h1>
         </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="rounded-full bg-white/10 text-white gap-2 hover:bg-white/20">
+              <Globe className="h-4 w-4" />
+              <span className="text-xs font-semibold">{languageNames[language]}</span>
+              <ChevronDown className="h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="rounded-xl">
+            <DropdownMenuItem onClick={() => setLanguage('en')}>English</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLanguage('hi')}>Hindi</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLanguage('te')}>Telugu</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
 
       <main className="p-4 max-w-2xl mx-auto">
         <div className="mb-4">
-           <h2 className="text-2xl font-black text-[#587e32] tracking-tight">Expert Help</h2>
-           <p className="text-sm text-gray-500">Ask anything about your crops and plant health.</p>
+           <h2 className="text-2xl font-black text-[#587e32] tracking-tight">AI Farming Expert</h2>
+           <p className="text-sm text-gray-500">Ask any questions about crops, pests, or fertilizers.</p>
         </div>
         
         <ChatbotInterface 
           diseaseName="General Inquiry" 
           severityLevel="N/A" 
           confidenceScore={100}
-          language="en"
+          language={language}
           treatmentRecommendations="General farming advice"
         />
       </main>

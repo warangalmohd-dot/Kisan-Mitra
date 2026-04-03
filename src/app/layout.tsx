@@ -4,8 +4,8 @@ import { Toaster } from "@/components/ui/toaster"
 import { FirebaseClientProvider } from '@/firebase';
 
 export const metadata: Metadata = {
-  title: 'Kisan Mitra AI - Expert Plant Care',
-  description: 'AI-powered plant disease detection and treatment for farmers.',
+  title: 'Kisan Mitra - Expert Plant Care',
+  description: 'AI-powered plant disease detection and treatment for farmers in multiple languages.',
 };
 
 export default function RootLayout({
