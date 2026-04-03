@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
@@ -15,6 +14,7 @@ import { ChatbotInterface } from '@/components/chatbot-interface';
 import { useLanguage } from '@/components/language-context';
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 type ScanStep = 'upload' | 'review' | 'analyzing' | 'result';
 
@@ -22,6 +22,7 @@ export default function ScanPage() {
   const { language, t } = useLanguage();
   const { user } = useUser();
   const firestore = useFirestore();
+  const { toast } = useToast();
   const [image, setImage] = useState<string | null>(null);
   const [step, setStep] = useState<ScanStep>('upload');
   const [fetchingRecs, setFetchingRecs] = useState(false);
@@ -52,8 +53,13 @@ export default function ScanPage() {
       const result = await detectPlantDiseaseFromImage({ photoDataUri: image });
       setDiagnosis(result);
       setStep('result');
-    } catch (error) {
+    } catch (error: any) {
       console.error("Diagnosis failed", error);
+      const isQuotaError = error.message?.includes('quota') || error.message?.includes('429');
+      toast({
+        variant: "destructive",
+        title: isQuotaError ? t.errorQuota : t.errorGeneral,
+      });
       setStep('upload');
     }
   };
@@ -88,15 +94,20 @@ export default function ScanPage() {
               generalAdvice: treatment.generalAdvice
             });
           }
-        } catch (error) {
+        } catch (error: any) {
           console.error("Failed to fetch recommendations", error);
+          const isQuotaError = error.message?.includes('quota') || error.message?.includes('429');
+          toast({
+            variant: "destructive",
+            title: isQuotaError ? t.errorQuota : t.errorGeneral,
+          });
         } finally {
           setFetchingRecs(false);
         }
       };
       fetchRecs();
     }
-  }, [diagnosis, step, language, user, firestore, image]);
+  }, [diagnosis, step, language, user, firestore, image, toast, t.errorQuota, t.errorGeneral]);
 
   const speak = (text: string, id: string) => {
     if ('speechSynthesis' in window) {

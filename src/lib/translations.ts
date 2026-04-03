@@ -1,4 +1,3 @@
-
 export type Language = 'en' | 'hi' | 'te';
 
 export const translations = {
@@ -48,7 +47,9 @@ export const translations = {
     checkLeaf: "Check Leaf",
     retakePhoto: "Retake Photo",
     play: "Play",
-    stop: "Stop"
+    stop: "Stop",
+    errorQuota: "The AI is currently busy. Please try again in a minute.",
+    errorGeneral: "Something went wrong. Please try again."
   },
   hi: {
     appName: "किसान मित्र",
@@ -96,7 +97,9 @@ export const translations = {
     checkLeaf: "पत्ती की जाँच करें",
     retakePhoto: "फिर से फोटो लें",
     play: "सुनें",
-    stop: "बंद करें"
+    stop: "बंद करें",
+    errorQuota: "AI अभी व्यस्त है। कृपया एक मिनट बाद पुनः प्रयास करें।",
+    errorGeneral: "कुछ गलत हो गया। कृपया पुन: प्रयास करें।"
   },
   te: {
     appName: "కిసాన్ మిత్ర",
@@ -106,7 +109,7 @@ export const translations = {
     myRecords: "నా రికార్డులు",
     weather: "మీ పొలంలో వాతావరణం",
     expertTip: "నిపుణుల చిట్కా",
-    expertTipDesc: "キーటకాల నివారణకు వేకువజామునే వేప నూనెను వాడండి.",
+    expertTipDesc: "కీటకాల నివారణకు వేకువజామునే వేప నూనెను వాడండి.",
     recentScans: "ఇటీవలి స్కాన్లు",
     viewAll: "అన్నీ చూడండి",
     noScans: "ఇంకా స్కాన్లు లేవు",
@@ -144,6 +147,8 @@ export const translations = {
     checkLeaf: "ఆకును తనిఖీ చేయండి",
     retakePhoto: "మళ్ళీ ఫోటో తీయండి",
     play: "వినండి",
-    stop: "ఆపండి"
+    stop: "ఆపండి",
+    errorQuota: "AI ప్రస్తుతం బిజీగా ఉంది. దయచేసి ఒక నిమిషం తర్వాత మళ్ళీ ప్రయత్నించండి.",
+    errorGeneral: "ఏదో తప్పు జరిగింది. దయచేసి మళ్ళీ ప్రయత్నించండి."
   }
 };

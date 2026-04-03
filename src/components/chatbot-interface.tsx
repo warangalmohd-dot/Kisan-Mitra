@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -8,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { multilingualDiseaseChatbot } from '@/ai/flows/multilingual-disease-chatbot-flow';
+import { useLanguage } from '@/components/language-context';
+import { useToast } from '@/hooks/use-toast';
 
 interface Message {
   id: string;
@@ -30,6 +31,8 @@ export function ChatbotInterface({
   treatmentRecommendations,
   language
 }: ChatbotInterfaceProps) {
+  const { t } = useLanguage();
+  const { toast } = useToast();
   const isGeneral = diseaseName === "General Inquiry";
   
   const welcomeMessages: Record<string, string> = {
@@ -71,8 +74,13 @@ export function ChatbotInterface({
       });
 
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'bot', content: response.answer }]);
-    } catch (error) {
-      setMessages(prev => [...prev, { id: (Date.now() + 2).toString(), role: 'bot', content: "Sorry, I'm having trouble connecting right now." }]);
+    } catch (error: any) {
+      const isQuotaError = error.message?.includes('quota') || error.message?.includes('429');
+      toast({
+        variant: "destructive",
+        title: isQuotaError ? t.errorQuota : t.errorGeneral,
+      });
+      setMessages(prev => [...prev, { id: (Date.now() + 2).toString(), role: 'bot', content: isQuotaError ? t.errorQuota : t.errorGeneral }]);
     } finally {
       setLoading(false);
     }
@@ -107,7 +115,7 @@ export function ChatbotInterface({
 
   const suggestionQuestions = {
     en: ["Is it safe to eat?", "Will it spread?", "Where to buy medicine?", "Home remedies?"],
-    hi: ["क्या यह खाने के लिए सुरक्षित है?", "क्या यह फैलेगा?", "दवा कहाँ से खरीदें?", "घरेलू उपचार?"],
+    hi: ["क्या यह खाने के लिए सुरक्षित है?", "क्या यह फैलेगा?", "दवा कहाँ से खरीदें?", "घреलू उपचार?"],
     te: ["ఇది తినడం సురక్షితమేనా?", "ఇది వ్యాపిస్తుందా?", "మందులు ఎక్కడ కొనాలి?", "ఇంటి చిట్కాలు?"]
   };
 
