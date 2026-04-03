@@ -75,7 +75,7 @@ export default function ScanPage() {
           const treatment = await generateTreatmentRecommendations({
             diseaseName: diagnosis.diseaseName,
             cropType: "General Crop",
-            severityLevel: diagnosis.severityLevel as any,
+            severityLevel: (diagnosis.severityLevel as any) === 'severe' ? 'high' : diagnosis.severityLevel as any,
             localWeatherConditions: "Hot and Humid",
             location: "Local Farm",
             language: language as any

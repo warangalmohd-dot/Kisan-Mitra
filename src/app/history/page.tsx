@@ -1,9 +1,8 @@
-
 'use client';
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft, Calendar, Leaf, Search, Trash2, History as HistoryIcon, Home as HomeIcon, MessageCircle, ScanLine } from 'lucide-react';
+import { ArrowLeft, Calendar, Leaf, Search, Trash2, History as HistoryIcon, Home as HomeIcon, MessageCircle, ScanLine, ChevronRight } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +12,17 @@ import { collection, doc, query, orderBy } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/provider';
 import { useState } from 'react';
 import { useLanguage } from '@/components/language-context';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export default function HistoryPage() {
   const { t } = useLanguage();
@@ -53,71 +63,111 @@ export default function HistoryPage() {
       </header>
 
       <main className="p-4 max-w-2xl mx-auto space-y-6">
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground h-5 w-5" />
+        <div className="relative group">
+          <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
+            <Search className="text-[#587e32] h-5 w-5 transition-transform group-focus-within:scale-110" />
+          </div>
           <Input 
             placeholder={t.searchRecords} 
-            className="pl-12 h-14 rounded-2xl bg-white border-none shadow-sm focus-visible:ring-[#587e32]"
+            className="pl-12 h-16 rounded-[1.5rem] bg-white border-none shadow-sm focus-visible:ring-2 focus-visible:ring-[#587e32] text-lg font-medium"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
 
         {isLoading ? (
-          <div className="flex justify-center py-20">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#587e32]"></div>
+          <div className="flex flex-col items-center justify-center py-20 gap-4">
+            <div className="animate-spin rounded-full h-10 w-10 border-4 border-[#587e32]/20 border-t-[#587e32]"></div>
+            <p className="text-[#587e32] font-bold animate-pulse">{t.loading}</p>
           </div>
         ) : (
           <div className="space-y-4">
             {filteredHistory.map((item) => (
-              <div key={item.id} className="relative group">
-                <Card className="rounded-3xl border-none shadow-sm hover:shadow-md transition-all overflow-hidden bg-white">
-                  <CardContent className="p-0 flex items-stretch">
-                    <div className="relative w-28 shrink-0 bg-muted">
-                      <Image 
-                        src={item.plantImageUrl || 'https://picsum.photos/seed/placeholder/200/200'} 
-                        alt={item.diseaseName} 
-                        fill 
-                        className="object-cover" 
-                      />
-                    </div>
-                    <div className="p-4 flex-1 space-y-2">
-                      <div className="flex justify-between items-start">
-                        <h3 className="font-bold text-lg text-[#587e32]">{item.diseaseName}</h3>
-                        <Badge variant="outline" className={`text-[10px] ${item.severityLevel === 'high' || item.severityLevel === 'severe' ? 'text-red-500 bg-red-50' : 'text-[#587e32] bg-[#587e32]/10'} border-none uppercase font-bold`}>
+              <Card key={item.id} className="rounded-[2rem] border-none shadow-sm hover:shadow-md transition-all overflow-hidden bg-white group active:scale-[0.98]">
+                <CardContent className="p-0 flex items-stretch h-32">
+                  <div className="relative w-32 shrink-0 bg-muted">
+                    <Image 
+                      src={item.plantImageUrl || 'https://picsum.photos/seed/placeholder/200/200'} 
+                      alt={item.diseaseName} 
+                      fill 
+                      className="object-cover" 
+                    />
+                    <div className="absolute inset-0 bg-black/5" />
+                  </div>
+                  <div className="p-4 flex-1 flex flex-col justify-between min-w-0">
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-start gap-2">
+                        <h3 className="font-bold text-base text-[#587e32] truncate leading-tight flex-1">
+                          {item.diseaseName}
+                        </h3>
+                        <Badge variant="outline" className={`text-[9px] shrink-0 border-none uppercase font-black px-2 h-5 flex items-center ${item.severityLevel === 'high' || item.severityLevel === 'severe' ? 'text-red-600 bg-red-50' : 'text-[#587e32] bg-[#587e32]/10'}`}>
                           {item.severityLevel}
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Leaf className="h-3 w-3" />
-                        <span>{item.cropType || 'Crop'}</span>
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
+                        <Leaf className="h-3 w-3 text-[#587e32]" />
+                        <span className="truncate">{item.cropType || 'Crop'}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    </div>
+                    
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
                         <Calendar className="h-3 w-3" />
                         <span>{item.diagnosisDateTime ? new Date(item.diagnosisDateTime).toLocaleDateString() : 'N/A'}</span>
                       </div>
+                      
+                      <div className="flex items-center gap-1">
+                         <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-xl"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="rounded-[2rem]">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-[#587e32] font-black">{t.pastRecords}</AlertDialogTitle>
+                              <AlertDialogDescription className="text-gray-600 font-medium">
+                                Are you sure you want to delete this diagnosis record? This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter className="gap-2">
+                              <AlertDialogCancel className="rounded-xl border-none bg-gray-100 font-bold">{t.reset}</AlertDialogCancel>
+                              <AlertDialogAction 
+                                onClick={() => handleDelete(item.id)}
+                                className="rounded-xl bg-red-500 hover:bg-red-600 font-bold"
+                              >
+                                {t.delete}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                        <ChevronRight className="h-4 w-4 text-gray-300" />
+                      </div>
                     </div>
-                  </CardContent>
-                </Card>
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  className="absolute right-2 top-2 text-destructive opacity-100 bg-white/80 hover:bg-destructive hover:text-white rounded-full h-8 w-8 shadow-sm"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handleDelete(item.id);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
+                  </div>
+                </CardContent>
+              </Card>
             ))}
 
             {filteredHistory.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-20 gap-4 opacity-50">
-                <HistoryIcon className="h-16 w-16 text-muted-foreground" />
-                <p className="font-bold">{t.noScans}</p>
+              <div className="flex flex-col items-center justify-center py-24 gap-6 text-center px-8">
+                <div className="bg-[#587e32]/5 p-8 rounded-full animate-bounce duration-[2000ms]">
+                  <HistoryIcon className="h-20 w-20 text-[#587e32]/20" />
+                </div>
+                <div className="space-y-2">
+                  <p className="font-black text-2xl text-[#587e32]">{t.noScans}</p>
+                  <p className="text-gray-400 font-medium max-w-xs mx-auto">{t.scanHint}</p>
+                </div>
+                <Link href="/scan">
+                   <Button className="rounded-2xl bg-[#facc15] text-[#587e32] font-black px-8 h-12 shadow-lg hover:bg-[#eab308]">
+                     {t.detectDisease}
+                   </Button>
+                </Link>
               </div>
             )}
           </div>
