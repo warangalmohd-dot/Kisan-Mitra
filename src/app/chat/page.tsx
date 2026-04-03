@@ -1,14 +1,15 @@
+
 'use client';
 
 import Link from 'next/link';
 import { ArrowLeft, MessageCircle, Home as HomeIcon, History, ScanLine, Globe, ChevronDown } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { ChatbotInterface } from '@/components/chatbot-interface';
-import { useState } from 'react';
+import { useLanguage } from '@/components/language-context';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export default function ChatPage() {
-  const [language, setLanguage] = useState<'en' | 'hi' | 'te'>('en');
+  const { language, setLanguage, t } = useLanguage();
 
   const languageNames: Record<string, string> = {
     en: 'English',
@@ -25,7 +26,7 @@ export default function ChatPage() {
               <ArrowLeft className="h-6 w-6" />
             </Button>
           </Link>
-          <h1 className="text-xl font-bold">Kisan Mitra Chat</h1>
+          <h1 className="text-xl font-bold">{t.kisanChat}</h1>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -45,36 +46,35 @@ export default function ChatPage() {
 
       <main className="p-4 max-w-2xl mx-auto">
         <div className="mb-4">
-           <h2 className="text-2xl font-black text-[#587e32] tracking-tight">AI Farming Expert</h2>
-           <p className="text-sm text-gray-500">Ask any questions about crops, pests, or fertilizers.</p>
+           <h2 className="text-2xl font-black text-[#587e32] tracking-tight">{t.aiExpert}</h2>
+           <p className="text-sm text-gray-500">{t.aiExpertDesc}</p>
         </div>
         
         <ChatbotInterface 
           diseaseName="General Inquiry" 
           severityLevel="N/A" 
           confidenceScore={100}
-          language={language}
+          language={language as any}
           treatmentRecommendations="General farming advice"
         />
       </main>
 
-      {/* Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex justify-around items-center p-3 shadow-2xl z-50">
         <Link href="/" className="flex flex-col items-center gap-1 group">
           <HomeIcon className="h-6 w-6 text-gray-400 group-hover:text-[#587e32] transition-colors" />
-          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">Home</span>
+          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">{t.home}</span>
         </Link>
         <Link href="/scan" className="flex flex-col items-center gap-1 group">
           <ScanLine className="h-6 w-6 text-gray-400 group-hover:text-[#587e32] transition-colors" />
-          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">Scan</span>
+          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">{t.scan}</span>
         </Link>
         <Link href="/chat" className="flex flex-col items-center gap-1">
           <MessageCircle className="h-6 w-6 text-[#587e32]" />
-          <span className="text-[10px] font-bold text-[#587e32]">Chat</span>
+          <span className="text-[10px] font-bold text-[#587e32]">{t.chat}</span>
         </Link>
         <Link href="/history" className="flex flex-col items-center gap-1 group">
           <History className="h-6 w-6 text-gray-400 group-hover:text-[#587e32] transition-colors" />
-          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">History</span>
+          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">{t.history}</span>
         </Link>
       </nav>
     </div>

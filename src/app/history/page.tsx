@@ -9,18 +9,23 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useCollection, useFirestore, useUser, deleteDocumentNonBlocking } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, query, orderBy } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/provider';
 import { useState } from 'react';
+import { useLanguage } from '@/components/language-context';
 
 export default function HistoryPage() {
+  const { t } = useLanguage();
   const { user } = useUser();
   const firestore = useFirestore();
   const [searchQuery, setSearchQuery] = useState('');
 
   const historyQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return collection(firestore, 'users', user.uid, 'diagnosisHistory');
+    return query(
+      collection(firestore, 'users', user.uid, 'diagnosisHistory'),
+      orderBy('diagnosisDateTime', 'desc')
+    );
   }, [firestore, user]);
 
   const { data: history, isLoading } = useCollection(historyQuery);
@@ -44,14 +49,14 @@ export default function HistoryPage() {
             <ArrowLeft className="h-6 w-6" />
           </Button>
         </Link>
-        <h1 className="text-xl font-bold">Past Records</h1>
+        <h1 className="text-xl font-bold">{t.pastRecords}</h1>
       </header>
 
       <main className="p-4 max-w-2xl mx-auto space-y-6">
         <div className="relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground h-5 w-5" />
           <Input 
-            placeholder="Search records..." 
+            placeholder={t.searchRecords} 
             className="pl-12 h-14 rounded-2xl bg-white border-none shadow-sm focus-visible:ring-[#587e32]"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -97,7 +102,7 @@ export default function HistoryPage() {
                 <Button 
                   variant="ghost" 
                   size="icon" 
-                  className="absolute right-2 top-2 text-destructive opacity-0 group-hover:opacity-100 transition-opacity bg-white/80 hover:bg-destructive hover:text-white rounded-full h-8 w-8 shadow-sm"
+                  className="absolute right-2 top-2 text-destructive opacity-100 bg-white/80 hover:bg-destructive hover:text-white rounded-full h-8 w-8 shadow-sm"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -112,30 +117,29 @@ export default function HistoryPage() {
             {filteredHistory.length === 0 && (
               <div className="flex flex-col items-center justify-center py-20 gap-4 opacity-50">
                 <HistoryIcon className="h-16 w-16 text-muted-foreground" />
-                <p className="font-bold">No records found</p>
+                <p className="font-bold">{t.noScans}</p>
               </div>
             )}
           </div>
         )}
       </main>
 
-      {/* Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 flex justify-around items-center p-3 shadow-2xl z-50">
         <Link href="/" className="flex flex-col items-center gap-1 group">
           <HomeIcon className="h-6 w-6 text-gray-400 group-hover:text-[#587e32] transition-colors" />
-          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">Home</span>
+          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">{t.home}</span>
         </Link>
         <Link href="/scan" className="flex flex-col items-center gap-1 group">
           <ScanLine className="h-6 w-6 text-gray-400 group-hover:text-[#587e32] transition-colors" />
-          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">Scan</span>
+          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">{t.scan}</span>
         </Link>
         <Link href="/chat" className="flex flex-col items-center gap-1 group">
           <MessageCircle className="h-6 w-6 text-gray-400 group-hover:text-[#587e32] transition-colors" />
-          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">Chat</span>
+          <span className="text-[10px] font-bold text-gray-400 group-hover:text-[#587e32]">{t.chat}</span>
         </Link>
         <Link href="/history" className="flex flex-col items-center gap-1">
           <HistoryIcon className="h-6 w-6 text-[#587e32]" />
-          <span className="text-[10px] font-bold text-[#587e32]">History</span>
+          <span className="text-[10px] font-bold text-[#587e32]">{t.history}</span>
         </Link>
       </nav>
     </div>

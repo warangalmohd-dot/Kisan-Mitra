@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
@@ -11,14 +12,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { detectPlantDiseaseFromImage, DetectPlantDiseaseFromImageOutput } from '@/ai/flows/detect-plant-disease-from-image-flow';
 import { generateTreatmentRecommendations, GenerateTreatmentRecommendationsOutput } from '@/ai/flows/generate-treatment-recommendations-flow';
 import { ChatbotInterface } from '@/components/chatbot-interface';
+import { useLanguage } from '@/components/language-context';
+import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 export default function ScanPage() {
+  const { language, t } = useLanguage();
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [image, setImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetchingRecs, setFetchingRecs] = useState(false);
   const [diagnosis, setDiagnosis] = useState<DetectPlantDiseaseFromImageOutput | null>(null);
   const [recommendations, setRecommendations] = useState<GenerateTreatmentRecommendationsOutput | null>(null);
-  const [language, setLanguage] = useState<'en' | 'hi' | 'te' | 'ur'>('en');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -39,7 +45,6 @@ export default function ScanPage() {
     try {
       const result = await detectPlantDiseaseFromImage({ photoDataUri: dataUri });
       setDiagnosis(result);
-      // Recommendations will be fetched by the useEffect hook watching diagnosis and language
     } catch (error) {
       console.error("Diagnosis failed", error);
     } finally {
@@ -54,13 +59,30 @@ export default function ScanPage() {
         try {
           const treatment = await generateTreatmentRecommendations({
             diseaseName: diagnosis.diseaseName,
-            cropType: "General Vegetable",
-            severityLevel: diagnosis.severityLevel as 'low' | 'medium' | 'high',
+            cropType: "General Crop",
+            severityLevel: diagnosis.severityLevel as any,
             localWeatherConditions: "Hot and Humid",
             location: "Andhra Pradesh, India",
-            language: language
+            language: language as any
           });
           setRecommendations(treatment);
+
+          // Save to Firestore History
+          if (user && firestore) {
+            addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'diagnosisHistory'), {
+              userId: user.uid,
+              diagnosisDateTime: new Date().toISOString(),
+              plantImageUrl: image,
+              cropType: "General Crop",
+              diseaseName: diagnosis.diseaseName,
+              confidenceScore: diagnosis.confidenceScore,
+              severityLevel: diagnosis.severityLevel,
+              organicTreatment: treatment.recommendations.find(r => r.type === 'organic')?.solutionName || '',
+              chemicalTreatment: treatment.recommendations.find(r => r.type === 'chemical')?.solutionName || '',
+              treatmentDosageAndTiming: treatment.recommendations[0]?.dosage || '',
+              generalAdvice: treatment.generalAdvice
+            });
+          }
         } catch (error) {
           console.error("Failed to fetch recommendations", error);
         } finally {
@@ -69,12 +91,13 @@ export default function ScanPage() {
       };
       fetchRecs();
     }
-  }, [diagnosis, language]);
+  }, [diagnosis, language, user, firestore, image]);
 
   const speak = (text: string) => {
     if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
-      const langMap: Record<string, string> = { en: 'en-US', hi: 'hi-IN', te: 'te-IN', ur: 'ur-PK' };
+      const langMap: Record<string, string> = { en: 'en-US', hi: 'hi-IN', te: 'te-IN' };
       utterance.lang = langMap[language] || 'en-US';
       window.speechSynthesis.speak(utterance);
     }
@@ -95,20 +118,7 @@ export default function ScanPage() {
               <ArrowLeft className="h-6 w-6" />
             </Button>
           </Link>
-          <h1 className="text-xl font-bold">Plant Doctor</h1>
-        </div>
-        <div className="flex gap-1">
-           {['en', 'hi', 'te', 'ur'].map(lang => (
-             <Button 
-                key={lang}
-                variant={language === lang ? 'default' : 'outline'} 
-                size="sm" 
-                className="text-[10px] h-7 px-2 uppercase font-bold"
-                onClick={() => setLanguage(lang as any)}
-             >
-               {lang}
-             </Button>
-           ))}
+          <h1 className="text-xl font-bold">{t.appName}</h1>
         </div>
       </header>
 
@@ -116,15 +126,15 @@ export default function ScanPage() {
         {!image && (
           <div className="space-y-6 pt-10">
             <div className="text-center space-y-2">
-              <h2 className="text-2xl font-bold">Check Your Plant</h2>
-              <p className="text-muted-foreground">Take a clear photo of the leaf</p>
+              <h2 className="text-2xl font-bold">{t.checkPlant}</h2>
+              <p className="text-muted-foreground">{t.takePhoto}</p>
             </div>
             <div 
               className="aspect-square w-full rounded-3xl border-4 border-dashed border-primary/20 bg-white flex flex-col items-center justify-center gap-4 cursor-pointer hover:bg-primary/5 transition-colors"
               onClick={() => fileInputRef.current?.click()}
             >
               <Camera className="h-20 w-20 text-primary/40" />
-              <p className="font-medium text-primary/60">Tap to Capture Leaf</p>
+              <p className="font-medium text-primary/60">{t.tapCapture}</p>
               <input 
                 type="file" 
                 accept="image/*" 
@@ -140,7 +150,7 @@ export default function ScanPage() {
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="h-6 w-6" />
-              Upload from Gallery
+              {t.uploadGallery}
             </Button>
           </div>
         )}
@@ -149,8 +159,8 @@ export default function ScanPage() {
           <div className="flex flex-col items-center justify-center py-20 gap-4">
             <Loader2 className="h-12 w-12 text-primary animate-spin" />
             <div className="text-center">
-              <h3 className="text-xl font-bold">Analyzing Plant...</h3>
-              <p className="text-muted-foreground">Our AI pathologist is checking the symptoms.</p>
+              <h3 className="text-xl font-bold">{t.analyzing}</h3>
+              <p className="text-muted-foreground">{t.analyzingDesc}</p>
             </div>
           </div>
         )}
@@ -165,12 +175,12 @@ export default function ScanPage() {
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <Badge variant="outline" className="mb-2 bg-primary/10 text-primary border-none uppercase font-bold">
-                      {diagnosis.severityLevel} Severity
+                      {diagnosis.severityLevel} {t.severity}
                     </Badge>
                     <h2 className="text-2xl font-bold text-primary">{diagnosis.diseaseName}</h2>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-bold text-muted-foreground uppercase">Confidence</div>
+                    <div className="text-sm font-bold text-muted-foreground uppercase">{t.confidence}</div>
                     <div className="text-2xl font-black text-primary">{(diagnosis.confidenceScore * 100).toFixed(0)}%</div>
                   </div>
                 </div>
@@ -178,7 +188,7 @@ export default function ScanPage() {
                 {fetchingRecs ? (
                   <div className="flex items-center justify-center py-4 gap-2">
                     <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                    <span className="text-sm font-medium">Translating advice...</span>
+                    <span className="text-sm font-medium">{t.loading}</span>
                   </div>
                 ) : recommendations ? (
                   <>
@@ -187,7 +197,7 @@ export default function ScanPage() {
                       onClick={() => speak(recommendations.generalAdvice)}
                     >
                       <Volume2 className="h-6 w-6" />
-                      Listen to Advice (TTS)
+                      {t.listenAdvice}
                     </Button>
                     <p className="text-muted-foreground leading-relaxed italic">
                       "{recommendations.generalAdvice}"
@@ -200,8 +210,8 @@ export default function ScanPage() {
             {recommendations && !fetchingRecs && (
               <Tabs defaultValue="organic" className="w-full">
                 <TabsList className="grid w-full grid-cols-2 rounded-xl h-12 mb-4 bg-primary/10">
-                  <TabsTrigger value="organic" className="rounded-lg font-bold data-[state=active]:bg-primary data-[state=active]:text-white">Organic Solution</TabsTrigger>
-                  <TabsTrigger value="chemical" className="rounded-lg font-bold data-[state=active]:bg-primary data-[state=active]:text-white">Chemical Solution</TabsTrigger>
+                  <TabsTrigger value="organic" className="rounded-lg font-bold data-[state=active]:bg-primary data-[state=active]:text-white">{t.organic}</TabsTrigger>
+                  <TabsTrigger value="chemical" className="rounded-lg font-bold data-[state=active]:bg-primary data-[state=active]:text-white">{t.chemical}</TabsTrigger>
                 </TabsList>
                 
                 {['organic', 'chemical'].map(type => (
@@ -218,16 +228,16 @@ export default function ScanPage() {
                           <CardContent className="space-y-3">
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <p className="text-xs font-bold text-muted-foreground uppercase">Dosage</p>
+                                <p className="text-xs font-bold text-muted-foreground uppercase">{t.dosage}</p>
                                 <p className="font-medium">{rec.dosage}</p>
                               </div>
                               <div>
-                                <p className="text-xs font-bold text-muted-foreground uppercase">Timing</p>
+                                <p className="text-xs font-bold text-muted-foreground uppercase">{t.timing}</p>
                                 <p className="font-medium">{rec.applicationTiming}</p>
                               </div>
                             </div>
                             <div>
-                              <p className="text-xs font-bold text-muted-foreground uppercase">Important Notes</p>
+                              <p className="text-xs font-bold text-muted-foreground uppercase">{t.notes}</p>
                               <p className="text-sm text-muted-foreground">{rec.additionalNotes}</p>
                             </div>
                           </CardContent>
@@ -242,19 +252,19 @@ export default function ScanPage() {
             <div className="pt-6">
               <h3 className="text-xl font-bold flex items-center gap-2 mb-4">
                 <MessageSquare className="text-primary h-6 w-6" />
-                Ask More Questions
+                {t.askQuestions}
               </h3>
               <ChatbotInterface 
                 diseaseName={diagnosis.diseaseName} 
                 severityLevel={diagnosis.severityLevel} 
                 confidenceScore={diagnosis.confidenceScore * 100}
-                language={language}
+                language={language as any}
                 treatmentRecommendations={recommendations?.recommendations.map(r => r.solutionName).join(', ') || ''}
               />
             </div>
 
             <Button variant="outline" className="w-full h-14 rounded-2xl font-bold" onClick={handleReset}>
-              Reset & Scan Another
+              {t.reset}
             </Button>
           </div>
         )}
