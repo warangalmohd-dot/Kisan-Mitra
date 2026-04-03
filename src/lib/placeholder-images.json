@@ -1,3 +1,22 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-farm",
+      "description": "Lush green farm fields under a clear sky",
+      "imageUrl": "https://picsum.photos/seed/farm1/1200/800",
+      "imageHint": "green farm"
+    },
+    {
+      "id": "leaf-healthy",
+      "description": "A perfectly healthy green plant leaf",
+      "imageUrl": "https://picsum.photos/seed/leaf1/600/600",
+      "imageHint": "healthy leaf"
+    },
+    {
+      "id": "leaf-diseased",
+      "description": "A plant leaf showing signs of disease spots",
+      "imageUrl": "https://picsum.photos/seed/leaf2/600/600",
+      "imageHint": "diseased leaf"
+    }
+  ]
 }
