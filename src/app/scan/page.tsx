@@ -261,13 +261,21 @@ export default function ScanPage() {
                   <TabsContent key={type} value={type} className="mt-0 space-y-4">
                       {recommendations.recommendations.filter(r => r.type === type).map((rec, i) => (
                         <Card key={i} className="rounded-3xl border-none bg-white shadow-md overflow-hidden">
-                          <CardHeader className="pb-3 bg-muted/20">
+                          <CardHeader className="pb-3 bg-muted/20 flex flex-row items-center justify-between">
                             <CardTitle className="text-lg font-black text-[#587e32] flex items-center gap-3">
                               <div className={`p-2 rounded-xl ${type === 'organic' ? 'bg-green-100 text-green-600' : 'bg-orange-100 text-orange-600'}`}>
                                 {type === 'organic' ? <ShieldCheck className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
                               </div>
                               {rec.solutionName}
                             </CardTitle>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="rounded-full text-[#587e32] hover:bg-[#587e32]/10"
+                              onClick={() => speak(`${rec.solutionName}. ${t.dosage}: ${rec.dosage}. ${t.timing}: ${rec.applicationTiming}.`)}
+                            >
+                              <Volume2 className="h-5 w-5" />
+                            </Button>
                           </CardHeader>
                           <CardContent className="p-6 space-y-4">
                             <div className="grid grid-cols-2 gap-4">
