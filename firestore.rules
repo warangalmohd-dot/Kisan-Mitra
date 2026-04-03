@@ -1,0 +1,88 @@
+/**
+ * Firestore Security Rules
+ *
+ * Core Philosophy:
+ * This ruleset implements a strict user-ownership model. Every piece of data is associated 
+ * with a specific user account, and access is granted only to the authenticated owner of 
+ * that data.
+ *
+ * Data Structure:
+ * All data is organized hierarchically under a root /users/{userId} path. This ensures 
+ * clear structural segregation and makes authorization logic highly performant by 
+ * leveraging path-based identifiers.
+ *
+ * Key Security Decisions:
+ * 1. Ownership Enforcement: The {userId} segment in the document path is treated as 
+ *    the definitive owner ID. 
+ * 2. Authorization Independence: Every DiagnosisHistory document is expected to 
+ *    denormalize the userId into its fields. Rules enforce that this field matches the 
+ *    authenticated user's ID during creation and remains immutable during updates.
+ * 3. Strict List Scoping: Users can only list documents within their own subcollections. 
+ *    Global listing or searching of other users' history is strictly prohibited.
+ * 4. Prototyping Flexibility: While authorization and relational integrity (userId links) 
+ *    are strictly enforced, the specific data schema (fields like cropType or confidenceScore) 
+ *    remains flexible to allow for rapid development iterations.
+ */
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+
+    /** @description Checks if the request is from an authenticated user. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** @description Validates that the authenticated user matches the provided userId. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** @description Validates ownership and ensures the document exists for destructive operations. */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for the top-level user document.
+     * @path /users/{userId}
+     * @allow Authenticated user can create and manage their own user profile (create).
+     * @deny Mismatched UID (update).
+     * @principle Enforces self-creation and individual data silos.
+     */
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update, delete: if isExistingOwner(userId);
+
+      /**
+       * @description Stores individual plant disease diagnosis history records for each user.
+       * @path /users/{userId}/diagnosisHistory/{diagnosisId}
+       * @allow User 'abc' creates a record at /users/abc/diagnosisHistory/123 (create).
+       * @deny User 'abc' attempts to list /users/xyz/diagnosisHistory (list).
+       * @principle Enforces ownership via path wildcards and validates relational integrity.
+       */
+      match /diagnosisHistory/{diagnosisId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        
+        // Ensure the internal userId field matches the owner in the path upon creation
+        allow create: if isOwner(userId) && request.resource.data.userId == userId;
+        
+        // Ensure the ownership link (userId) cannot be changed during updates
+        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+        
+        allow delete: if isExistingOwner(userId);
+      }
+    }
+
+    // Default deny for any paths not explicitly matched
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "DiagnosisHistory": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "DiagnosisHistory",
+      "type": "object",
+      "description": "Represents a single historical record of a plant disease diagnosis performed by a user, including the diagnosis details, recommended treatments, and contextual information.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the DiagnosisHistory entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who performed this diagnosis. (Relationship: User 1:N DiagnosisHistory)"
+        },
+        "diagnosisDateTime": {
+          "type": "string",
+          "description": "The exact date and time when the plant disease diagnosis was performed.",
+          "format": "date-time"
+        },
+        "plantImageUrl": {
+          "type": "string",
+          "description": "URL to the image of the plant leaf that was analyzed for this diagnosis.",
+          "format": "uri"
+        },
+        "cropType": {
+          "type": "string",
+          "description": "The type of crop (e.g., 'Tomato', 'Wheat') for which the plant was diagnosed."
+        },
+        "diseaseName": {
+          "type": "string",
+          "description": "The name of the plant disease detected by the AI model."
+        },
+        "confidenceScore": {
+          "type": "number",
+          "description": "A numerical score (0-1) indicating the AI model's confidence in the detected disease, where 1 represents 100% confidence."
+        },
+        "severityLevel": {
+          "type": "string",
+          "description": "The estimated severity level of the detected disease (e.g., 'Low', 'Medium', 'High')."
+        },
+        "organicTreatment": {
+          "type": "string",
+          "description": "Recommended organic solutions and methods for treating the detected disease."
+        },
+        "chemicalTreatment": {
+          "type": "string",
+          "description": "Recommended chemical pesticides for treating the detected disease."
+        },
+        "treatmentDosageAndTiming": {
+          "type": "string",
+          "description": "Specific dosage instructions and optimal application timing for the recommended treatments."
+        },
+        "fertilizerSuggestion": {
+          "type": "string",
+          "description": "Suggestions for suitable fertilizers based on the crop type and detected disease, provided by the crop advisory system."
+        },
+        "irrigationTip": {
+          "type": "string",
+          "description": "Tips and best practices for irrigation based on the crop type and detected disease, provided by the crop advisory system."
+        },
+        "weatherConditionsSummary": {
+          "type": "string",
+          "description": "A summary of relevant weather conditions (e.g., humidity, temperature, precipitation) at the time of diagnosis, used for predicting disease risk."
+        },
+        "marketplaceSuggestions": {
+          "type": "array",
+          "description": "A list of suggestions for nearby shops or online marketplaces where recommended pesticides, fertilizers, or other agricultural products can be purchased.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "chatTranscriptSummary": {
+          "type": "string",
+          "description": "A summarized transcript or key points from the chatbot conversation that occurred in relation to this specific diagnosis, providing quick context for review."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "diagnosisDateTime",
+        "plantImageUrl",
+        "cropType",
+        "diseaseName",
+        "confidenceScore",
+        "severityLevel",
+        "organicTreatment",
+        "chemicalTreatment",
+        "treatmentDosageAndTiming"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}/diagnosisHistory/{diagnosisId}",
+        "definition": {
+          "entityName": "DiagnosisHistory",
+          "schema": {
+            "$ref": "#/backend/entities/DiagnosisHistory"
+          },
+          "description": "Stores individual plant disease diagnosis history records for each user. Each document explicitly includes the 'userId' field for authorization independence, allowing security rules to directly verify ownership without 'get()' operations. This path supports secure 'list' operations for a user's personal history.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns this diagnosis history record. Used for path-based authorization."
+            },
+            {
+              "name": "diagnosisId",
+              "description": "The unique identifier for a specific plant disease diagnosis history record."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The recommended Firestore data structure centers around a user-centric, hierarchical model to ensure robust security, scalability, and debuggability, adhering strictly to the core design principles. Each user's diagnosis history is stored in a dedicated subcollection under their unique user ID, following the path `/users/{userId}/diagnosisHistory/{diagnosisId}`.\n\n**Authorization Independence (CRITICAL):** This structure achieves authorization independence by mandating that every `DiagnosisHistory` document includes a `userId` field. This `userId` field is a direct denormalization of the owning user's ID. Consequently, Firebase security rules can authorize requests by comparing `request.auth.uid` directly with `resource.data.userId` or with the `{userId}` wildcard in the path, eliminating the need for expensive and complex `get()` calls to parent documents. This ensures atomic operations (transactions/batches) are not compromised by authorization checks and simplifies rule logic considerably.\n\n**Querying for Authorization Purposes (QAPs):** The hierarchical `users/{userId}/diagnosisHistory` structure naturally supports Querying for Authorization Purposes. When a user wishes to retrieve their diagnosis history, they will query the path `/users/{request.auth.uid}/diagnosisHistory`. Security rules can then easily enforce `allow list: if request.auth.uid == userId;` on this subcollection. This ensures that any `list` operation is automatically scoped to the authenticated user's data. The database rules act as a filter, allowing only queries that inherently match the user's ownership, preventing unauthorized access and ensuring that no data is unnecessarily returned to the client for client-side filtering. This design guarantees that the client cannot request a list of another user's history.\n\n**Structural Segregation and Access Modeling:** All documents within the `/users/{userId}/diagnosisHistory` subcollection share the same security posture: they are private to the owning user. This structural segregation simplifies security rules and makes the intent clear. The use of a hierarchical path for user-owned data (`/users/{userId}/diagnosisHistory/{diagnosisId}`) is a standard and highly secure pattern for private, 1:N relationships, making ownership-based rules straightforward and efficient. The `diagnosisHistory` documents explicitly store all necessary data for a historical record, including treatment recommendations and context, which are directly accessible by the owner. The user's request for deleting history is also seamlessly supported by this structure, as individual documents can be deleted by the authenticated owner."
+  }
+}
