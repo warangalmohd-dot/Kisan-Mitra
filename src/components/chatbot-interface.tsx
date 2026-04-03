@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from 'react';
-import { Send, User, Bot, Loader2, Volume2, Mic } from 'lucide-react';
+import { Send, User, Bot, Loader2, Volume2, Mic, Square } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { multilingualDiseaseChatbot } from '@/ai/flows/multilingual-disease-chatbot-flow';
 
 interface Message {
+  id: string;
   role: 'user' | 'bot';
   content: string;
 }
@@ -44,16 +45,17 @@ export function ChatbotInterface({
   };
 
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'bot', content: welcomeMessages[language] || welcomeMessages['en'] }
+    { id: 'welcome', role: 'bot', content: welcomeMessages[language] || welcomeMessages['en'] }
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [currentlySpeaking, setCurrentlySpeaking] = useState<string | null>(null);
 
   const sendMessage = async (text?: string) => {
     const messageText = text || input;
     if (!messageText.trim()) return;
 
-    const userMsg: Message = { role: 'user', content: messageText };
+    const userMsg: Message = { id: Date.now().toString(), role: 'user', content: messageText };
     setMessages(prev => [...prev, userMsg]);
     setInput("");
     setLoading(true);
@@ -68,16 +70,22 @@ export function ChatbotInterface({
         treatmentRecommendations
       });
 
-      setMessages(prev => [...prev, { role: 'bot', content: response.answer }]);
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'bot', content: response.answer }]);
     } catch (error) {
-      setMessages(prev => [...prev, { role: 'bot', content: "Sorry, I'm having trouble connecting right now." }]);
+      setMessages(prev => [...prev, { id: (Date.now() + 2).toString(), role: 'bot', content: "Sorry, I'm having trouble connecting right now." }]);
     } finally {
       setLoading(false);
     }
   };
 
-  const speakMessage = (text: string) => {
+  const speakMessage = (text: string, id: string) => {
     if ('speechSynthesis' in window) {
+      if (currentlySpeaking === id) {
+        window.speechSynthesis.cancel();
+        setCurrentlySpeaking(null);
+        return;
+      }
+
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       const langMap: Record<string, string> = { 
@@ -88,6 +96,11 @@ export function ChatbotInterface({
       };
       utterance.lang = langMap[language] || 'en-US';
       utterance.rate = 0.95;
+      
+      utterance.onstart = () => setCurrentlySpeaking(id);
+      utterance.onend = () => setCurrentlySpeaking(null);
+      utterance.onerror = () => setCurrentlySpeaking(null);
+
       window.speechSynthesis.speak(utterance);
     }
   };
@@ -106,15 +119,20 @@ export function ChatbotInterface({
         <ScrollArea className="h-[450px] p-6">
           <div className="space-y-6">
             {messages.map((msg, i) => (
-              <div key={i} className={`flex gap-4 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+              <div key={msg.id} className={`flex gap-4 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
                 <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${msg.role === 'user' ? 'bg-[#587e32]' : 'bg-[#facc15]'}`}>
                   {msg.role === 'user' ? <User className="text-white w-6 h-6" /> : <Bot className="text-[#587e32] w-6 h-6" />}
                 </div>
                 <div className={`p-4 rounded-[1.5rem] max-w-[85%] shadow-sm ${msg.role === 'user' ? 'bg-[#587e32] text-white rounded-tr-none' : 'bg-muted text-foreground rounded-tl-none border border-[#587e32]/5'}`}>
                   <p className="text-sm font-medium leading-relaxed">{msg.content}</p>
                   {msg.role === 'bot' && (
-                    <Button variant="ghost" size="icon" className="h-8 w-8 mt-3 text-[#587e32] hover:bg-[#587e32]/10 rounded-full" onClick={() => speakMessage(msg.content)}>
-                      <Volume2 className="h-5 w-5" />
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className={`h-8 w-8 mt-3 rounded-full transition-colors ${currentlySpeaking === msg.id ? 'bg-red-500 text-white hover:bg-red-600' : 'text-[#587e32] hover:bg-[#587e32]/10'}`} 
+                      onClick={() => speakMessage(msg.content, msg.id)}
+                    >
+                      {currentlySpeaking === msg.id ? <Square className="h-4 w-4" /> : <Volume2 className="h-5 w-5" />}
                     </Button>
                   )}
                 </div>

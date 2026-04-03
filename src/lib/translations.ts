@@ -29,6 +29,7 @@ export const translations = {
     diagnosis: "Diagnosis Result",
     confidence: "Confidence",
     listenAdvice: "Listen to Advice",
+    stopAdvice: "Stop Speaking",
     organic: "Organic Solution",
     chemical: "Chemical Solution",
     askQuestions: "Ask Questions",
@@ -45,7 +46,9 @@ export const translations = {
     notes: "Important Notes",
     scanLeaf: "Scan Leaf",
     checkLeaf: "Check Leaf",
-    retakePhoto: "Retake Photo"
+    retakePhoto: "Retake Photo",
+    play: "Play",
+    stop: "Stop"
   },
   hi: {
     appName: "किसान मित्र",
@@ -74,6 +77,7 @@ export const translations = {
     diagnosis: "निदान परिणाम",
     confidence: "सटीकता",
     listenAdvice: "सलाह सुनें",
+    stopAdvice: "बोलना बंद करें",
     organic: "जैविक समाधान",
     chemical: "रासायनिक समाधान",
     askQuestions: "प्रश्न पूछें",
@@ -90,7 +94,9 @@ export const translations = {
     notes: "महत्वपूर्ण नोट्स",
     scanLeaf: "पत्ती स्कैन करें",
     checkLeaf: "पत्ती की जाँच करें",
-    retakePhoto: "फिर से फोटो लें"
+    retakePhoto: "फिर से फोटो लें",
+    play: "सुनें",
+    stop: "बंद करें"
   },
   te: {
     appName: "కిసాన్ మిత్ర",
@@ -100,7 +106,7 @@ export const translations = {
     myRecords: "నా రికార్డులు",
     weather: "మీ పొలంలో వాతావరణం",
     expertTip: "నిపుణుల చిట్కా",
-    expertTipDesc: "కీటకాల నివారణకు వేకువజామునే వేప నూనెను వాడండి.",
+    expertTipDesc: "キーటకాల నివారణకు వేకువజామునే వేప నూనెను వాడండి.",
     recentScans: "ఇటీవలి స్కాన్లు",
     viewAll: "అన్నీ చూడండి",
     noScans: "ఇంకా స్కాన్లు లేవు",
@@ -119,6 +125,7 @@ export const translations = {
     diagnosis: "వ్యాధి నిర్ధారణ",
     confidence: "ఖచ్చితత్వం",
     listenAdvice: "సలహా వినండి",
+    stopAdvice: "ఆపండి",
     organic: "సేంద్రీయ పరిష్కారం",
     chemical: "రసాయన పరిష్కారం",
     askQuestions: "ప్రశ్నలు అడగండి",
@@ -135,6 +142,8 @@ export const translations = {
     notes: "ముఖ్య గమనికలు",
     scanLeaf: "ఆకును స్కాన్ చేయండి",
     checkLeaf: "ఆకును తనిఖీ చేయండి",
-    retakePhoto: "మళ్ళీ ఫోటో తీయండి"
+    retakePhoto: "మళ్ళీ ఫోటో తీయండి",
+    play: "వినండి",
+    stop: "ఆపండి"
   }
 };

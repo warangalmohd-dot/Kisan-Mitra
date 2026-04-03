@@ -4,7 +4,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, Camera, Upload, Loader2, Volume2, MessageSquare, AlertCircle, ShieldCheck, RefreshCcw, Check } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, Loader2, Volume2, MessageSquare, AlertCircle, ShieldCheck, RefreshCcw, Check, Square } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +28,7 @@ export default function ScanPage() {
   const [diagnosis, setDiagnosis] = useState<DetectPlantDiseaseFromImageOutput | null>(null);
   const [recommendations, setRecommendations] = useState<GenerateTreatmentRecommendationsOutput | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [currentlySpeaking, setCurrentlySpeaking] = useState<string | null>(null);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -97,22 +98,35 @@ export default function ScanPage() {
     }
   }, [diagnosis, step, language, user, firestore, image]);
 
-  const speak = (text: string) => {
+  const speak = (text: string, id: string) => {
     if ('speechSynthesis' in window) {
+      if (currentlySpeaking === id) {
+        window.speechSynthesis.cancel();
+        setCurrentlySpeaking(null);
+        return;
+      }
+
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       const langMap: Record<string, string> = { en: 'en-US', hi: 'hi-IN', te: 'te-IN' };
       utterance.lang = langMap[language] || 'en-US';
       utterance.rate = 0.9;
+      
+      utterance.onstart = () => setCurrentlySpeaking(id);
+      utterance.onend = () => setCurrentlySpeaking(null);
+      utterance.onerror = () => setCurrentlySpeaking(null);
+      
       window.speechSynthesis.speak(utterance);
     }
   };
 
   const handleReset = () => {
+    window.speechSynthesis.cancel();
     setImage(null);
     setDiagnosis(null);
     setRecommendations(null);
     setStep('upload');
+    setCurrentlySpeaking(null);
   };
 
   return (
@@ -234,11 +248,11 @@ export default function ScanPage() {
                 ) : recommendations ? (
                   <div className="space-y-4">
                     <Button 
-                      className="w-full h-14 rounded-2xl gap-3 bg-[#facc15] hover:bg-[#eab308] text-[#587e32] font-black shadow-lg border-none transition-all active:scale-95"
-                      onClick={() => speak(recommendations.generalAdvice)}
+                      className={`w-full h-14 rounded-2xl gap-3 font-black shadow-lg border-none transition-all active:scale-95 ${currentlySpeaking === 'advice' ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-[#facc15] hover:bg-[#eab308] text-[#587e32]'}`}
+                      onClick={() => speak(recommendations.generalAdvice, 'advice')}
                     >
-                      <Volume2 className="h-7 w-7" />
-                      {t.listenAdvice}
+                      {currentlySpeaking === 'advice' ? <Square className="h-7 w-7" /> : <Volume2 className="h-7 w-7" />}
+                      {currentlySpeaking === 'advice' ? t.stopAdvice : t.listenAdvice}
                     </Button>
                     <div className="p-5 bg-[#587e32]/5 rounded-3xl border border-[#587e32]/10">
                        <p className="text-[#587e32] leading-relaxed font-medium italic text-lg">
@@ -259,42 +273,45 @@ export default function ScanPage() {
                 
                 {['organic', 'chemical'].map(type => (
                   <TabsContent key={type} value={type} className="mt-0 space-y-4">
-                      {recommendations.recommendations.filter(r => r.type === type).map((rec, i) => (
-                        <Card key={i} className="rounded-3xl border-none bg-white shadow-md overflow-hidden">
-                          <CardHeader className="pb-3 bg-muted/20 flex flex-row items-center justify-between">
-                            <CardTitle className="text-lg font-black text-[#587e32] flex items-center gap-3">
-                              <div className={`p-2 rounded-xl ${type === 'organic' ? 'bg-green-100 text-green-600' : 'bg-orange-100 text-orange-600'}`}>
-                                {type === 'organic' ? <ShieldCheck className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
+                      {recommendations.recommendations.filter(r => r.type === type).map((rec, i) => {
+                        const recId = `${type}-${i}`;
+                        return (
+                          <Card key={i} className="rounded-3xl border-none bg-white shadow-md overflow-hidden">
+                            <CardHeader className="pb-3 bg-muted/20 flex flex-row items-center justify-between">
+                              <CardTitle className="text-lg font-black text-[#587e32] flex items-center gap-3">
+                                <div className={`p-2 rounded-xl ${type === 'organic' ? 'bg-green-100 text-green-600' : 'bg-orange-100 text-orange-600'}`}>
+                                  {type === 'organic' ? <ShieldCheck className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
+                                </div>
+                                {rec.solutionName}
+                              </CardTitle>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className={`rounded-full h-10 w-10 ${currentlySpeaking === recId ? 'bg-red-500 text-white hover:bg-red-600' : 'text-[#587e32] hover:bg-[#587e32]/10'}`}
+                                onClick={() => speak(`${rec.solutionName}. ${t.dosage}: ${rec.dosage}. ${t.timing}: ${rec.applicationTiming}.`, recId)}
+                              >
+                                {currentlySpeaking === recId ? <Square className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+                              </Button>
+                            </CardHeader>
+                            <CardContent className="p-6 space-y-4">
+                              <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-1">
+                                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">{t.dosage}</p>
+                                  <p className="font-bold text-[#587e32]">{rec.dosage}</p>
+                                </div>
+                                <div className="space-y-1">
+                                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">{t.timing}</p>
+                                  <p className="font-bold text-[#587e32]">{rec.applicationTiming}</p>
+                                </div>
                               </div>
-                              {rec.solutionName}
-                            </CardTitle>
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="rounded-full text-[#587e32] hover:bg-[#587e32]/10"
-                              onClick={() => speak(`${rec.solutionName}. ${t.dosage}: ${rec.dosage}. ${t.timing}: ${rec.applicationTiming}.`)}
-                            >
-                              <Volume2 className="h-5 w-5" />
-                            </Button>
-                          </CardHeader>
-                          <CardContent className="p-6 space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                              <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">{t.dosage}</p>
-                                <p className="font-bold text-[#587e32]">{rec.dosage}</p>
+                              <div className="pt-2 border-t border-dashed">
+                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-1">{t.notes}</p>
+                                <p className="text-sm text-gray-600 font-medium leading-relaxed">{rec.additionalNotes}</p>
                               </div>
-                              <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">{t.timing}</p>
-                                <p className="font-bold text-[#587e32]">{rec.applicationTiming}</p>
-                              </div>
-                            </div>
-                            <div className="pt-2 border-t border-dashed">
-                              <p className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-1">{t.notes}</p>
-                              <p className="text-sm text-gray-600 font-medium leading-relaxed">{rec.additionalNotes}</p>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
                   </TabsContent>
                 ))}
               </Tabs>
