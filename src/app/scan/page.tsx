@@ -50,7 +50,10 @@ export default function ScanPage() {
     setDiagnosis(null);
     setRecommendations(null);
     try {
-      const result = await detectPlantDiseaseFromImage({ photoDataUri: image });
+      const result = await detectPlantDiseaseFromImage({ 
+        photoDataUri: image,
+        language: language as any
+      });
       setDiagnosis(result);
       setStep('result');
     } catch (error: any) {
@@ -80,12 +83,16 @@ export default function ScanPage() {
           setRecommendations(treatment);
 
           if (user && firestore) {
+            const finalDiseaseName = diagnosis.translatedDiseaseName && language !== 'en'
+              ? `${diagnosis.translatedDiseaseName} (${diagnosis.diseaseName})`
+              : diagnosis.diseaseName;
+
             addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'diagnosisHistory'), {
               userId: user.uid,
               diagnosisDateTime: new Date().toISOString(),
               plantImageUrl: image,
               cropType: "General Crop",
-              diseaseName: diagnosis.diseaseName,
+              diseaseName: finalDiseaseName,
               confidenceScore: diagnosis.confidenceScore,
               severityLevel: diagnosis.severityLevel,
               organicTreatment: treatment.recommendations.find(r => r.type === 'organic')?.solutionName || '',
@@ -139,6 +146,12 @@ export default function ScanPage() {
     setStep('upload');
     setCurrentlySpeaking(null);
   };
+
+  const displayDiseaseName = diagnosis 
+    ? (diagnosis.translatedDiseaseName && language !== 'en'
+        ? `${diagnosis.translatedDiseaseName} (${diagnosis.diseaseName})`
+        : diagnosis.diseaseName)
+    : '';
 
   return (
     <div className={`min-h-screen ${step === 'review' || step === 'analyzing' ? 'bg-black' : 'bg-[#fcfcf9]'} pb-24 transition-colors duration-300`}>
@@ -241,11 +254,11 @@ export default function ScanPage() {
               </div>
               <CardContent className="p-6">
                 <div className="flex justify-between items-start mb-6">
-                  <div className="space-y-1">
-                    <p className="text-xs font-black text-muted-foreground uppercase tracking-widest">{t.diagnosis}</p>
-                    <h2 className="text-3xl font-black text-[#587e32] leading-none">{diagnosis.diseaseName}</h2>
+                  <div className="space-y-1 flex-1">
+                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{t.diagnosis}</p>
+                    <h2 className="text-2xl font-black text-[#587e32] leading-tight">{displayDiseaseName}</h2>
                   </div>
-                  <div className="text-right bg-[#587e32]/5 p-3 rounded-2xl border border-[#587e32]/10">
+                  <div className="text-right bg-[#587e32]/5 p-3 rounded-2xl border border-[#587e32]/10 ml-4">
                     <div className="text-[10px] font-black text-[#587e32] uppercase tracking-tighter">{t.confidence}</div>
                     <div className="text-2xl font-black text-[#587e32]">{(diagnosis.confidenceScore * 100).toFixed(0)}%</div>
                   </div>
@@ -336,7 +349,7 @@ export default function ScanPage() {
                 <h3 className="text-2xl font-black text-[#587e32] tracking-tight">{t.askQuestions}</h3>
               </div>
               <ChatbotInterface 
-                diseaseName={diagnosis.diseaseName} 
+                diseaseName={displayDiseaseName} 
                 severityLevel={diagnosis.severityLevel} 
                 confidenceScore={diagnosis.confidenceScore * 100}
                 language={language as any}
