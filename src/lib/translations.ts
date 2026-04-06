@@ -49,7 +49,11 @@ export const translations = {
     play: "Play",
     stop: "Stop",
     errorQuota: "The AI is currently busy. Please try again in a minute.",
-    errorGeneral: "Something went wrong. Please try again."
+    errorGeneral: "Something went wrong. Please try again.",
+    listening: "Listening...",
+    speechNotSupported: "Voice input is not supported in this browser.",
+    startVoice: "Speak now",
+    stopVoice: "Stop listening"
   },
   hi: {
     appName: "किसान मित्र",
@@ -99,7 +103,11 @@ export const translations = {
     play: "सुनें",
     stop: "बंद करें",
     errorQuota: "AI अभी व्यस्त है। कृपया एक मिनट बाद पुनः प्रयास करें।",
-    errorGeneral: "कुछ गलत हो गया। कृपया पुन: प्रयास करें।"
+    errorGeneral: "कुछ गलत हो गया। कृपया पुन: प्रयास करें।",
+    listening: "सुन रहा हूँ...",
+    speechNotSupported: "इस ब्राउज़र में वॉयस इनपुट समर्थित नहीं है।",
+    startVoice: "अब बोलें",
+    stopVoice: "सुनना बंद करें"
   },
   te: {
     appName: "కిసాన్ మిత్ర",
@@ -149,6 +157,10 @@ export const translations = {
     play: "వినండి",
     stop: "ఆపండి",
     errorQuota: "AI ప్రస్తుతం బిజీగా ఉంది. దయచేసి ఒక నిమిషం తర్వాత మళ్ళీ ప్రయత్నించండి.",
-    errorGeneral: "ఏదో తప్పు జరిగింది. దయచేసి మళ్ళీ ప్రయత్నించండి."
+    errorGeneral: "ఏదో తప్పు జరిగింది. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+    listening: "వింటున్నాను...",
+    speechNotSupported: "ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్ సపోర్ట్ చేయదు.",
+    startVoice: "ఇప్పుడు మాట్లాడండి",
+    stopVoice: "వినడం ఆపండి"
   }
 };

@@ -1,8 +1,7 @@
-
 "use client";
 
-import { useState, useRef } from 'react';
-import { Send, User, Bot, Loader2, Volume2, Mic, Square } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Send, User, Bot, Loader2, Volume2, Mic, Square, MicOff } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -56,7 +55,58 @@ export function ChatbotInterface({
   const [loading, setLoading] = useState(false);
   const [currentlySpeaking, setCurrentlySpeaking] = useState<string | null>(null);
   const [isAudioLoading, setIsAudioLoading] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const recognitionRef = useRef<any>(null);
+
+  // Initialize Speech Recognition
+  useEffect(() => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = false;
+
+      recognitionRef.current.onstart = () => setIsListening(true);
+      recognitionRef.current.onend = () => setIsListening(false);
+      recognitionRef.current.onerror = (event: any) => {
+        console.error("Speech recognition error", event.error);
+        setIsListening(false);
+        if (event.error !== 'no-speech') {
+          toast({ variant: "destructive", title: t.errorGeneral });
+        }
+      };
+
+      recognitionRef.current.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        if (transcript) {
+          setInput(transcript);
+          // Auto-send if it's a clear result
+          setTimeout(() => sendMessage(transcript), 500);
+        }
+      };
+    }
+
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.abort();
+      }
+    };
+  }, [language, t.errorGeneral]);
+
+  const toggleListening = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+    } else {
+      if (!recognitionRef.current) {
+        toast({ variant: "destructive", title: t.speechNotSupported });
+        return;
+      }
+      // Set language based on user selection
+      recognitionRef.current.lang = language === 'hi' ? 'hi-IN' : language === 'te' ? 'te-IN' : 'en-US';
+      recognitionRef.current.start();
+    }
+  };
 
   const sendMessage = async (text?: string) => {
     const messageText = text || input;
@@ -211,12 +261,17 @@ export function ChatbotInterface({
         </div>
 
         <div className="p-4 border-t flex gap-3 items-center bg-white">
-          <Button variant="outline" size="icon" className="rounded-full shrink-0 border-[#587e32]/20 text-[#587e32] hover:bg-[#587e32]/5 h-12 w-12">
-            <Mic className="h-6 w-6" />
+          <Button 
+            variant="outline" 
+            size="icon" 
+            className={`rounded-full shrink-0 h-12 w-12 transition-all ${isListening ? 'bg-red-500 text-white border-none animate-pulse shadow-[0_0_15px_rgba(239,68,68,0.5)]' : 'border-[#587e32]/20 text-[#587e32] hover:bg-[#587e32]/5'}`}
+            onClick={toggleListening}
+          >
+            {isListening ? <Square className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
           </Button>
           <Input 
-            placeholder={language === 'hi' ? 'अपना प्रश्न पूछें...' : language === 'te' ? 'మీ ప్రశ్నను అడగండి...' : 'Ask Kisan Mitra...'} 
-            className="rounded-full h-12 bg-muted/50 border-none px-6 font-medium focus-visible:ring-[#587e32]"
+            placeholder={isListening ? t.listening : (language === 'hi' ? 'अपना प्रश्न पूछें...' : language === 'te' ? 'మీ ప్రశ్నను అడగండి...' : 'Ask Kisan Mitra...')} 
+            className={`rounded-full h-12 border-none px-6 font-medium focus-visible:ring-[#587e32] transition-colors ${isListening ? 'bg-red-50' : 'bg-muted/50'}`}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
@@ -224,7 +279,7 @@ export function ChatbotInterface({
           <Button 
             className="rounded-full h-12 w-12 p-0 bg-[#587e32] hover:bg-[#466528] shadow-lg shrink-0 transition-transform active:scale-95"
             onClick={() => sendMessage()}
-            disabled={loading}
+            disabled={loading || isListening}
           >
             <Send className="h-6 w-6" />
           </Button>
