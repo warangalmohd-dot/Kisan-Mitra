@@ -1,12 +1,14 @@
+
 "use client";
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Send, User, Bot, Loader2, Volume2, Mic, Square } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { multilingualDiseaseChatbot } from '@/ai/flows/multilingual-disease-chatbot-flow';
+import { textToSpeech } from '@/ai/flows/text-to-speech-flow';
 import { useLanguage } from '@/components/language-context';
 import { useToast } from '@/hooks/use-toast';
 
@@ -53,6 +55,8 @@ export function ChatbotInterface({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [currentlySpeaking, setCurrentlySpeaking] = useState<string | null>(null);
+  const [isAudioLoading, setIsAudioLoading] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const sendMessage = async (text?: string) => {
     const messageText = text || input;
@@ -86,36 +90,55 @@ export function ChatbotInterface({
     }
   };
 
-  const speakMessage = (text: string, id: string) => {
-    if ('speechSynthesis' in window) {
-      if (currentlySpeaking === id) {
-        window.speechSynthesis.cancel();
-        setCurrentlySpeaking(null);
-        return;
+  const speakMessage = async (text: string, id: string) => {
+    if (currentlySpeaking === id) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
       }
+      setCurrentlySpeaking(null);
+      return;
+    }
 
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      const langMap: Record<string, string> = { 
-        en: 'en-US', 
-        hi: 'hi-IN', 
-        te: 'te-IN', 
-        ur: 'ur-PK' 
-      };
-      utterance.lang = langMap[language] || 'en-US';
-      utterance.rate = 0.95;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+
+    setIsAudioLoading(id);
+    try {
+      const { audioUri } = await textToSpeech({ text, language: language as any });
       
-      utterance.onstart = () => setCurrentlySpeaking(id);
-      utterance.onend = () => setCurrentlySpeaking(null);
-      utterance.onerror = () => setCurrentlySpeaking(null);
+      const newAudio = new window.Audio(audioUri);
+      audioRef.current = newAudio;
+      
+      newAudio.onplay = () => {
+        setCurrentlySpeaking(id);
+        setIsAudioLoading(null);
+      };
+      
+      newAudio.onended = () => {
+        setCurrentlySpeaking(null);
+        audioRef.current = null;
+      };
+      
+      newAudio.onerror = () => {
+        setIsAudioLoading(null);
+        setCurrentlySpeaking(null);
+        toast({ variant: "destructive", title: t.errorGeneral });
+      };
 
-      window.speechSynthesis.speak(utterance);
+      newAudio.play();
+    } catch (error) {
+      console.error("TTS failed", error);
+      setIsAudioLoading(null);
+      toast({ variant: "destructive", title: t.errorGeneral });
     }
   };
 
   const suggestionQuestions = {
     en: ["Is it safe to eat?", "Will it spread?", "Where to buy medicine?", "Home remedies?"],
-    hi: ["क्या यह खाने के लिए सुरक्षित है?", "क्या यह फैलेगा?", "दवा कहाँ से खरीदें?", "घреलू उपचार?"],
+    hi: ["क्या यह खाने के लिए सुरक्षित है?", "क्या यह फैलेगा?", "दवा कहाँ से खरीदें?", "घरेलू उपचार?"],
     te: ["ఇది తినడం సురక్షితమేనా?", "ఇది వ్యాపిస్తుందా?", "మందులు ఎక్కడ కొనాలి?", "ఇంటి చిట్కాలు?"]
   };
 
@@ -139,8 +162,15 @@ export function ChatbotInterface({
                       size="icon" 
                       className={`h-8 w-8 mt-3 rounded-full transition-colors ${currentlySpeaking === msg.id ? 'bg-red-500 text-white hover:bg-red-600' : 'text-[#587e32] hover:bg-[#587e32]/10'}`} 
                       onClick={() => speakMessage(msg.content, msg.id)}
+                      disabled={isAudioLoading !== null && isAudioLoading !== msg.id}
                     >
-                      {currentlySpeaking === msg.id ? <Square className="h-4 w-4" /> : <Volume2 className="h-5 w-5" />}
+                      {isAudioLoading === msg.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : currentlySpeaking === msg.id ? (
+                        <Square className="h-4 w-4" />
+                      ) : (
+                        <Volume2 className="h-4 w-4" />
+                      )}
                     </Button>
                   )}
                 </div>

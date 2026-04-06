@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { detectPlantDiseaseFromImage, DetectPlantDiseaseFromImageOutput } from '@/ai/flows/detect-plant-disease-from-image-flow';
 import { generateTreatmentRecommendations, GenerateTreatmentRecommendationsOutput } from '@/ai/flows/generate-treatment-recommendations-flow';
+import { textToSpeech } from '@/ai/flows/text-to-speech-flow';
 import { ChatbotInterface } from '@/components/chatbot-interface';
 import { useLanguage } from '@/components/language-context';
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
@@ -29,7 +31,10 @@ export default function ScanPage() {
   const [diagnosis, setDiagnosis] = useState<DetectPlantDiseaseFromImageOutput | null>(null);
   const [recommendations, setRecommendations] = useState<GenerateTreatmentRecommendationsOutput | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  
   const [currentlySpeaking, setCurrentlySpeaking] = useState<string | null>(null);
+  const [isAudioLoading, setIsAudioLoading] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -116,35 +121,65 @@ export default function ScanPage() {
     }
   }, [diagnosis, step, language, user, firestore, image, toast, t.errorQuota, t.errorGeneral]);
 
-  const speak = (text: string, id: string) => {
-    if ('speechSynthesis' in window) {
-      if (currentlySpeaking === id) {
-        window.speechSynthesis.cancel();
-        setCurrentlySpeaking(null);
-        return;
+  const speak = async (text: string, id: string) => {
+    // If clicking the button that is already speaking, stop it.
+    if (currentlySpeaking === id) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
       }
+      setCurrentlySpeaking(null);
+      return;
+    }
 
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      const langMap: Record<string, string> = { en: 'en-US', hi: 'hi-IN', te: 'te-IN' };
-      utterance.lang = langMap[language] || 'en-US';
-      utterance.rate = 0.9;
+    // Stop any current audio
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    
+    setIsAudioLoading(id);
+    try {
+      const { audioUri } = await textToSpeech({ text, language: language as any });
       
-      utterance.onstart = () => setCurrentlySpeaking(id);
-      utterance.onend = () => setCurrentlySpeaking(null);
-      utterance.onerror = () => setCurrentlySpeaking(null);
+      const newAudio = new window.Audio(audioUri);
+      audioRef.current = newAudio;
       
-      window.speechSynthesis.speak(utterance);
+      newAudio.onplay = () => {
+        setCurrentlySpeaking(id);
+        setIsAudioLoading(null);
+      };
+      
+      newAudio.onended = () => {
+        setCurrentlySpeaking(null);
+        audioRef.current = null;
+      };
+      
+      newAudio.onerror = () => {
+        setIsAudioLoading(null);
+        setCurrentlySpeaking(null);
+        toast({ variant: "destructive", title: t.errorGeneral });
+      };
+
+      newAudio.play();
+    } catch (error) {
+      console.error("TTS failed", error);
+      setIsAudioLoading(null);
+      toast({ variant: "destructive", title: t.errorGeneral });
     }
   };
 
   const handleReset = () => {
-    window.speechSynthesis.cancel();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
     setImage(null);
     setDiagnosis(null);
     setRecommendations(null);
     setStep('upload');
     setCurrentlySpeaking(null);
+    setIsAudioLoading(null);
   };
 
   const displayDiseaseName = diagnosis 
@@ -274,8 +309,15 @@ export default function ScanPage() {
                     <Button 
                       className={`w-full h-14 rounded-2xl gap-3 font-black shadow-lg border-none transition-all active:scale-95 ${currentlySpeaking === 'advice' ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-[#facc15] hover:bg-[#eab308] text-[#587e32]'}`}
                       onClick={() => speak(recommendations.generalAdvice, 'advice')}
+                      disabled={isAudioLoading !== null && isAudioLoading !== 'advice'}
                     >
-                      {currentlySpeaking === 'advice' ? <Square className="h-7 w-7" /> : <Volume2 className="h-7 w-7" />}
+                      {isAudioLoading === 'advice' ? (
+                        <Loader2 className="h-7 w-7 animate-spin" />
+                      ) : currentlySpeaking === 'advice' ? (
+                        <Square className="h-7 w-7" />
+                      ) : (
+                        <Volume2 className="h-7 w-7" />
+                      )}
                       {currentlySpeaking === 'advice' ? t.stopAdvice : t.listenAdvice}
                     </Button>
                     <div className="p-5 bg-[#587e32]/5 rounded-3xl border border-[#587e32]/10">
@@ -313,8 +355,15 @@ export default function ScanPage() {
                                 size="icon" 
                                 className={`rounded-full h-10 w-10 ${currentlySpeaking === recId ? 'bg-red-500 text-white hover:bg-red-600' : 'text-[#587e32] hover:bg-[#587e32]/10'}`}
                                 onClick={() => speak(`${rec.solutionName}. ${t.dosage}: ${rec.dosage}. ${t.timing}: ${rec.applicationTiming}.`, recId)}
+                                disabled={isAudioLoading !== null && isAudioLoading !== recId}
                               >
-                                {currentlySpeaking === recId ? <Square className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+                                {isAudioLoading === recId ? (
+                                  <Loader2 className="h-5 w-5 animate-spin" />
+                                ) : currentlySpeaking === recId ? (
+                                  <Square className="h-5 w-5" />
+                                ) : (
+                                  <Volume2 className="h-5 w-5" />
+                                )}
                               </Button>
                             </CardHeader>
                             <CardContent className="p-6 space-y-4">
