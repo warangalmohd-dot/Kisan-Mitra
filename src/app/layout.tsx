@@ -1,14 +1,25 @@
 
+'use client';
+
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
-import { FirebaseClientProvider } from '@/firebase';
+import { FirebaseClientProvider, useAuth, initiateAnonymousSignIn } from '@/firebase';
 import { LanguageProvider } from '@/components/language-context';
+import { useEffect } from 'react';
 
-export const metadata: Metadata = {
-  title: 'Kisan Mitra - Expert Plant Care',
-  description: 'AI-powered plant disease detection and treatment for farmers in multiple languages.',
-};
+// We wrap the inner content to access hooks
+function AuthInitializer({ children }: { children: React.ReactNode }) {
+  const auth = useAuth();
+  
+  useEffect(() => {
+    if (auth) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [auth]);
+
+  return <>{children}</>;
+}
 
 export default function RootLayout({
   children,
@@ -24,10 +35,12 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased bg-background text-foreground min-h-screen">
         <FirebaseClientProvider>
-          <LanguageProvider>
-            {children}
-            <Toaster />
-          </LanguageProvider>
+          <AuthInitializer>
+            <LanguageProvider>
+              {children}
+              <Toaster />
+            </LanguageProvider>
+          </AuthInitializer>
         </FirebaseClientProvider>
       </body>
     </html>

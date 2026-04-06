@@ -15,8 +15,8 @@ import { generateTreatmentRecommendations, GenerateTreatmentRecommendationsOutpu
 import { textToSpeech } from '@/ai/flows/text-to-speech-flow';
 import { ChatbotInterface } from '@/components/chatbot-interface';
 import { useLanguage } from '@/components/language-context';
-import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useUser, useFirestore, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
 type ScanStep = 'upload' | 'live' | 'review' | 'analyzing' | 'result';
@@ -32,6 +32,7 @@ export default function ScanPage() {
   const [diagnosis, setDiagnosis] = useState<DetectPlantDiseaseFromImageOutput | null>(null);
   const [recommendations, setRecommendations] = useState<GenerateTreatmentRecommendationsOutput | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [currentDiagnosisDocId, setCurrentDiagnosisDocId] = useState<string | null>(null);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -110,12 +111,39 @@ export default function ScanPage() {
     setStep('analyzing');
     setDiagnosis(null);
     setRecommendations(null);
+    setCurrentDiagnosisDocId(null);
     try {
       const result = await detectPlantDiseaseFromImage({ 
         photoDataUri: image,
         language: language as any
       });
       setDiagnosis(result);
+      
+      // Save initial diagnosis to history immediately
+      if (user && firestore) {
+        const finalDiseaseName = result.translatedDiseaseName && language !== 'en'
+          ? `${result.translatedDiseaseName} (${result.diseaseName})`
+          : result.diseaseName;
+
+        const docRef = await addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'diagnosisHistory'), {
+          userId: user.uid,
+          diagnosisDateTime: new Date().toISOString(),
+          plantImageUrl: image,
+          cropType: "General Crop",
+          diseaseName: finalDiseaseName,
+          confidenceScore: result.confidenceScore,
+          severityLevel: result.severityLevel,
+          organicTreatment: '',
+          chemicalTreatment: '',
+          treatmentDosageAndTiming: '',
+          generalAdvice: ''
+        });
+        
+        if (docRef) {
+          setCurrentDiagnosisDocId(docRef.id);
+        }
+      }
+      
       setStep('result');
     } catch (error: any) {
       console.error("Diagnosis failed", error);
@@ -143,19 +171,9 @@ export default function ScanPage() {
           });
           setRecommendations(treatment);
 
-          if (user && firestore) {
-            const finalDiseaseName = diagnosis.translatedDiseaseName && language !== 'en'
-              ? `${diagnosis.translatedDiseaseName} (${diagnosis.diseaseName})`
-              : diagnosis.diseaseName;
-
-            addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'diagnosisHistory'), {
-              userId: user.uid,
-              diagnosisDateTime: new Date().toISOString(),
-              plantImageUrl: image,
-              cropType: "General Crop",
-              diseaseName: finalDiseaseName,
-              confidenceScore: diagnosis.confidenceScore,
-              severityLevel: diagnosis.severityLevel,
+          // Update the existing history document with treatment details
+          if (user && firestore && currentDiagnosisDocId) {
+            updateDocumentNonBlocking(doc(firestore, 'users', user.uid, 'diagnosisHistory', currentDiagnosisDocId), {
               organicTreatment: treatment.recommendations.find(r => r.type === 'organic')?.solutionName || '',
               chemicalTreatment: treatment.recommendations.find(r => r.type === 'chemical')?.solutionName || '',
               treatmentDosageAndTiming: treatment.recommendations[0]?.dosage || '',
@@ -175,7 +193,7 @@ export default function ScanPage() {
       };
       fetchRecs();
     }
-  }, [diagnosis, step, language, user, firestore, image, toast, t.errorQuota, t.errorGeneral]);
+  }, [diagnosis, step, language, user, firestore, currentDiagnosisDocId, toast, t.errorQuota, t.errorGeneral]);
 
   const speak = async (text: string, id: string) => {
     if (currentlySpeaking === id) {
@@ -235,6 +253,7 @@ export default function ScanPage() {
     setStep('upload');
     setCurrentlySpeaking(null);
     setIsAudioLoading(null);
+    setCurrentDiagnosisDocId(null);
   };
 
   const displayDiseaseName = diagnosis 
