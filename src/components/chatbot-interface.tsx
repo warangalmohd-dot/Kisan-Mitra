@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
-import { Send, User, Bot, Loader2, Volume2, Mic, Square, MicOff } from 'lucide-react';
+import { Send, User, Bot, Loader2, Volume2, Mic, Square } from 'lucide-react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,17 @@ export function ChatbotInterface({
   const [isListening, setIsListening] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll to bottom
+  useEffect(() => {
+    if (scrollRef.current) {
+      const scrollContainer = scrollRef.current.querySelector('[data-radix-scroll-area-viewport]');
+      if (scrollContainer) {
+        scrollContainer.scrollTop = scrollContainer.scrollHeight;
+      }
+    }
+  }, [messages, loading]);
 
   // Initialize Speech Recognition
   useEffect(() => {
@@ -81,8 +92,7 @@ export function ChatbotInterface({
         const transcript = event.results[0][0].transcript;
         if (transcript) {
           setInput(transcript);
-          // Auto-send if it's a clear result
-          setTimeout(() => sendMessage(transcript), 500);
+          setTimeout(() => sendMessage(transcript), 600);
         }
       };
     }
@@ -102,7 +112,6 @@ export function ChatbotInterface({
         toast({ variant: "destructive", title: t.speechNotSupported });
         return;
       }
-      // Set language based on user selection
       recognitionRef.current.lang = language === 'hi' ? 'hi-IN' : language === 'te' ? 'te-IN' : 'en-US';
       recognitionRef.current.start();
     }
@@ -175,7 +184,6 @@ export function ChatbotInterface({
       newAudio.onerror = () => {
         setIsAudioLoading(null);
         setCurrentlySpeaking(null);
-        toast({ variant: "destructive", title: t.errorGeneral });
       };
 
       newAudio.play();
@@ -195,31 +203,31 @@ export function ChatbotInterface({
   const suggestions = suggestionQuestions[language as keyof typeof suggestionQuestions] || suggestionQuestions['en'];
 
   return (
-    <Card className="rounded-[2.5rem] border-none overflow-hidden shadow-xl bg-white">
+    <Card className="rounded-[3rem] border-none overflow-hidden shadow-2xl bg-white border border-gray-100">
       <CardContent className="p-0">
-        <ScrollArea className="h-[450px] p-6">
+        <ScrollArea className="h-[480px] p-6" ref={scrollRef}>
           <div className="space-y-6">
             {messages.map((msg, i) => (
-              <div key={msg.id} className={`flex gap-4 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+              <div key={msg.id} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
                 <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${msg.role === 'user' ? 'bg-[#587e32]' : 'bg-[#facc15]'}`}>
                   {msg.role === 'user' ? <User className="text-white w-6 h-6" /> : <Bot className="text-[#587e32] w-6 h-6" />}
                 </div>
-                <div className={`p-4 rounded-[1.5rem] max-w-[85%] shadow-sm ${msg.role === 'user' ? 'bg-[#587e32] text-white rounded-tr-none' : 'bg-muted text-foreground rounded-tl-none border border-[#587e32]/5'}`}>
-                  <p className="text-sm font-medium leading-relaxed">{msg.content}</p>
+                <div className={`p-4 rounded-[1.8rem] max-w-[82%] shadow-sm ${msg.role === 'user' ? 'bg-[#587e32] text-white rounded-tr-none' : 'bg-muted/50 text-foreground rounded-tl-none border border-gray-100'}`}>
+                  <p className="text-sm font-bold leading-relaxed">{msg.content}</p>
                   {msg.role === 'bot' && (
                     <Button 
                       variant="ghost" 
                       size="icon" 
-                      className={`h-8 w-8 mt-3 rounded-full transition-colors ${currentlySpeaking === msg.id ? 'bg-red-500 text-white hover:bg-red-600' : 'text-[#587e32] hover:bg-[#587e32]/10'}`} 
+                      className={`h-9 w-9 mt-4 rounded-full transition-all ${currentlySpeaking === msg.id ? 'bg-red-500 text-white hover:bg-red-600 scale-110' : 'text-[#587e32] hover:bg-[#587e32]/10 bg-[#587e32]/5'}`} 
                       onClick={() => speakMessage(msg.content, msg.id)}
                       disabled={isAudioLoading !== null && isAudioLoading !== msg.id}
                     >
                       {isAudioLoading === msg.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Loader2 className="h-5 w-5 animate-spin" />
                       ) : currentlySpeaking === msg.id ? (
-                        <Square className="h-4 w-4" />
+                        <Square className="h-5 w-5 fill-current" />
                       ) : (
-                        <Volume2 className="h-4 w-4" />
+                        <Volume2 className="h-5 w-5" />
                       )}
                     </Button>
                   )}
@@ -227,15 +235,15 @@ export function ChatbotInterface({
               </div>
             ))}
             {loading && (
-              <div className="flex gap-4">
+              <div className="flex gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-[#facc15] flex items-center justify-center animate-pulse">
                   <Bot className="text-[#587e32] w-6 h-6" />
                 </div>
-                <div className="bg-muted p-5 rounded-[1.5rem] rounded-tl-none flex items-center gap-3">
-                  <div className="flex gap-1">
-                    <span className="w-2 h-2 bg-[#587e32]/40 rounded-full animate-bounce"></span>
-                    <span className="w-2 h-2 bg-[#587e32]/40 rounded-full animate-bounce [animation-delay:0.2s]"></span>
-                    <span className="w-2 h-2 bg-[#587e32]/40 rounded-full animate-bounce [animation-delay:0.4s]"></span>
+                <div className="bg-muted/30 p-5 rounded-[1.8rem] rounded-tl-none flex items-center gap-2 border border-dashed border-gray-200">
+                  <div className="flex gap-1.5">
+                    <span className="w-2.5 h-2.5 bg-[#587e32]/40 rounded-full animate-bounce"></span>
+                    <span className="w-2.5 h-2.5 bg-[#587e32]/40 rounded-full animate-bounce [animation-delay:0.2s]"></span>
+                    <span className="w-2.5 h-2.5 bg-[#587e32]/40 rounded-full animate-bounce [animation-delay:0.4s]"></span>
                   </div>
                 </div>
               </div>
@@ -243,14 +251,14 @@ export function ChatbotInterface({
           </div>
         </ScrollArea>
 
-        <div className="p-4 border-t bg-muted/20">
+        <div className="p-4 border-t bg-muted/10">
           <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
             {suggestions.map((q, i) => (
               <Button 
                 key={i} 
                 variant="outline" 
                 size="sm" 
-                className="whitespace-nowrap rounded-full text-[10px] font-black uppercase h-9 border-[#587e32]/20 bg-white hover:bg-[#587e32]/5 text-[#587e32]"
+                className="whitespace-nowrap rounded-full text-[10px] font-black uppercase h-10 border-[#587e32]/10 bg-white hover:bg-[#587e32]/5 text-[#587e32] shadow-sm px-4"
                 onClick={() => sendMessage(q)}
                 disabled={loading}
               >
@@ -260,29 +268,32 @@ export function ChatbotInterface({
           </div>
         </div>
 
-        <div className="p-4 border-t flex gap-3 items-center bg-white">
+        <div className="p-5 border-t flex gap-3 items-center bg-white">
           <Button 
             variant="outline" 
             size="icon" 
-            className={`rounded-full shrink-0 h-12 w-12 transition-all ${isListening ? 'bg-red-500 text-white border-none animate-pulse shadow-[0_0_15px_rgba(239,68,68,0.5)]' : 'border-[#587e32]/20 text-[#587e32] hover:bg-[#587e32]/5'}`}
+            className={`rounded-full shrink-0 h-14 w-14 transition-all ${isListening ? 'bg-red-500 text-white border-none shadow-xl animate-mic-pulse' : 'border-[#587e32]/10 text-[#587e32] hover:bg-[#587e32]/5 bg-gray-50'}`}
             onClick={toggleListening}
           >
-            {isListening ? <Square className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+            {isListening ? <Square className="h-7 w-7 fill-current" /> : <Mic className="h-7 w-7" />}
           </Button>
-          <Input 
-            placeholder={isListening ? t.listening : (language === 'hi' ? 'अपना प्रश्न पूछें...' : language === 'te' ? 'మీ ప్రశ్నను అడగండి...' : 'Ask Kisan Mitra...')} 
-            className={`rounded-full h-12 border-none px-6 font-medium focus-visible:ring-[#587e32] transition-colors ${isListening ? 'bg-red-50' : 'bg-muted/50'}`}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
-          />
-          <Button 
-            className="rounded-full h-12 w-12 p-0 bg-[#587e32] hover:bg-[#466528] shadow-lg shrink-0 transition-transform active:scale-95"
-            onClick={() => sendMessage()}
-            disabled={loading || isListening}
-          >
-            <Send className="h-6 w-6" />
-          </Button>
+          <div className="flex-1 relative">
+            <Input 
+              placeholder={isListening ? t.listening : (language === 'hi' ? 'अपना प्रश्न पूछें...' : language === 'te' ? 'మీ ప్రశ్నను అడగండి...' : 'Ask Kisan Mitra...')} 
+              className={`rounded-full h-14 border-none px-6 font-bold focus-visible:ring-0 shadow-inner transition-colors pr-14 ${isListening ? 'bg-red-50 text-red-600' : 'bg-muted/50'}`}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+              disabled={isListening}
+            />
+            <Button 
+              className="absolute right-1 top-1 rounded-full h-12 w-12 p-0 bg-[#587e32] hover:bg-[#466528] shadow-lg shrink-0 transition-transform active:scale-90"
+              onClick={() => sendMessage()}
+              disabled={loading || isListening || !input.trim()}
+            >
+              <Send className="h-6 w-6" />
+            </Button>
+          </div>
         </div>
       </CardContent>
     </Card>
