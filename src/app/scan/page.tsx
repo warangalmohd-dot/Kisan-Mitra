@@ -4,11 +4,12 @@
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, Camera, Upload, Loader2, Volume2, MessageSquare, AlertCircle, ShieldCheck, RefreshCcw, Check, Square } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, Loader2, Volume2, MessageSquare, AlertCircle, ShieldCheck, RefreshCcw, Check, Square, X } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { detectPlantDiseaseFromImage, DetectPlantDiseaseFromImageOutput } from '@/ai/flows/detect-plant-disease-from-image-flow';
 import { generateTreatmentRecommendations, GenerateTreatmentRecommendationsOutput } from '@/ai/flows/generate-treatment-recommendations-flow';
 import { textToSpeech } from '@/ai/flows/text-to-speech-flow';
@@ -18,7 +19,7 @@ import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
-type ScanStep = 'upload' | 'review' | 'analyzing' | 'result';
+type ScanStep = 'upload' | 'live' | 'review' | 'analyzing' | 'result';
 
 export default function ScanPage() {
   const { language, t } = useLanguage();
@@ -30,13 +31,68 @@ export default function ScanPage() {
   const [fetchingRecs, setFetchingRecs] = useState(false);
   const [diagnosis, setDiagnosis] = useState<DetectPlantDiseaseFromImageOutput | null>(null);
   const [recommendations, setRecommendations] = useState<GenerateTreatmentRecommendationsOutput | null>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   
   const [currentlySpeaking, setCurrentlySpeaking] = useState<string | null>(null);
   const [isAudioLoading, setIsAudioLoading] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  const startCamera = async () => {
+    setStep('live');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      setHasCameraPermission(true);
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+      setHasCameraPermission(false);
+      setStep('upload');
+      toast({
+        variant: 'destructive',
+        title: 'Camera Access Denied',
+        description: 'Please enable camera permissions in your browser settings to use the live scanner.',
+      });
+    }
+  };
+
+  const capturePhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUri = canvas.toDataURL('image/jpeg');
+        setImage(dataUri);
+        stopCamera();
+        setStep('review');
+      }
+    }
+  };
+
+  const handleGalleryUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       const reader = new FileReader();
@@ -122,7 +178,6 @@ export default function ScanPage() {
   }, [diagnosis, step, language, user, firestore, image, toast, t.errorQuota, t.errorGeneral]);
 
   const speak = async (text: string, id: string) => {
-    // If clicking the button that is already speaking, stop it.
     if (currentlySpeaking === id) {
       if (audioRef.current) {
         audioRef.current.pause();
@@ -132,7 +187,6 @@ export default function ScanPage() {
       return;
     }
 
-    // Stop any current audio
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
@@ -170,6 +224,7 @@ export default function ScanPage() {
   };
 
   const handleReset = () => {
+    stopCamera();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
@@ -189,7 +244,7 @@ export default function ScanPage() {
     : '';
 
   return (
-    <div className={`min-h-screen ${step === 'review' || step === 'analyzing' ? 'bg-black' : 'bg-[#fcfcf9]'} pb-24 transition-colors duration-300`}>
+    <div className={`min-h-screen ${step === 'review' || step === 'analyzing' || step === 'live' ? 'bg-black' : 'bg-[#fcfcf9]'} pb-24 transition-colors duration-300`}>
       <header className="sticky top-0 z-50 bg-[#587e32] text-white p-4 flex items-center justify-between shadow-md">
         <div className="flex items-center gap-3">
           <Link href="/">
@@ -197,7 +252,7 @@ export default function ScanPage() {
               <ArrowLeft className="h-6 w-6" />
             </Button>
           </Link>
-          <h1 className="text-xl font-bold">{step === 'review' ? t.scanLeaf : t.appName}</h1>
+          <h1 className="text-xl font-bold">{step === 'review' || step === 'live' ? t.scanLeaf : t.appName}</h1>
         </div>
       </header>
 
@@ -210,20 +265,12 @@ export default function ScanPage() {
             </div>
             <div 
               className="aspect-square w-full rounded-[3rem] border-4 border-dashed border-[#587e32]/20 bg-white flex flex-col items-center justify-center gap-4 cursor-pointer hover:bg-[#587e32]/5 transition-all shadow-sm active:scale-95"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={startCamera}
             >
               <div className="bg-[#587e32]/10 p-8 rounded-full">
                 <Camera className="h-20 w-20 text-[#587e32]" />
               </div>
               <p className="font-black text-[#587e32] uppercase tracking-wider">{t.tapCapture}</p>
-              <input 
-                type="file" 
-                accept="image/*" 
-                capture="environment" 
-                ref={fileInputRef} 
-                className="hidden" 
-                onChange={handleImageUpload} 
-              />
             </div>
             <Button 
               variant="outline" 
@@ -233,11 +280,65 @@ export default function ScanPage() {
               <Upload className="h-6 w-6" />
               {t.uploadGallery}
             </Button>
+            <input 
+              type="file" 
+              accept="image/*" 
+              ref={fileInputRef} 
+              className="hidden" 
+              onChange={handleGalleryUpload} 
+            />
+          </div>
+        )}
+
+        {step === 'live' && (
+          <div className="fixed inset-0 pt-16 flex flex-col bg-black z-40">
+            <div className="flex-1 relative w-full overflow-hidden bg-black">
+              <video 
+                ref={videoRef} 
+                className="w-full h-full object-cover" 
+                autoPlay 
+                muted 
+                playsInline 
+              />
+              <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                <div className="w-64 h-64 border-2 border-white/50 rounded-3xl border-dashed"></div>
+              </div>
+              
+              {hasCameraPermission === false && (
+                <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
+                  <Alert variant="destructive" className="bg-red-900 border-none text-white">
+                    <AlertTitle>Camera Access Required</AlertTitle>
+                    <AlertDescription>
+                      Please allow camera access to use this feature.
+                    </AlertDescription>
+                  </Alert>
+                </div>
+              )}
+            </div>
+            
+            <div className="bg-black p-8 flex justify-around items-center gap-4 border-t border-white/10">
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                className="text-white h-16 w-16 rounded-full bg-white/10"
+                onClick={handleReset}
+              >
+                <X className="h-8 w-8" />
+              </Button>
+              <Button 
+                className="h-20 w-20 rounded-full bg-[#facc15] hover:bg-[#eab308] border-4 border-white shadow-2xl p-0 flex items-center justify-center"
+                onClick={capturePhoto}
+              >
+                <div className="w-16 h-16 rounded-full border-2 border-[#587e32]"></div>
+              </Button>
+              <div className="w-16 h-16"></div> {/* Spacer for symmetry */}
+            </div>
+            <canvas ref={canvasRef} className="hidden" />
           </div>
         )}
 
         {step === 'review' && image && (
-          <div className="fixed inset-0 pt-16 flex flex-col bg-black">
+          <div className="fixed inset-0 pt-16 flex flex-col bg-black z-40">
             <div className="flex-1 relative w-full">
               <Image src={image} alt="Review" fill className="object-contain" />
             </div>
