@@ -106,6 +106,15 @@ export default function ScanPage() {
     }
   };
 
+  const isBusyError = (error: any) => {
+    const msg = error.message?.toLowerCase() || '';
+    return msg.includes('quota') || 
+           msg.includes('429') || 
+           msg.includes('503') || 
+           msg.includes('unavailable') ||
+           msg.includes('high demand');
+  };
+
   const processImage = async () => {
     if (!image) return;
     setStep('analyzing');
@@ -119,7 +128,6 @@ export default function ScanPage() {
       });
       setDiagnosis(result);
       
-      // Save initial diagnosis to history immediately
       if (user && firestore) {
         const finalDiseaseName = result.translatedDiseaseName && language !== 'en'
           ? `${result.translatedDiseaseName} (${result.diseaseName})`
@@ -147,10 +155,9 @@ export default function ScanPage() {
       setStep('result');
     } catch (error: any) {
       console.error("Diagnosis failed", error);
-      const isQuotaError = error.message?.includes('quota') || error.message?.includes('429');
       toast({
         variant: "destructive",
-        title: isQuotaError ? t.errorQuota : t.errorGeneral,
+        title: isBusyError(error) ? t.errorQuota : t.errorGeneral,
       });
       setStep('upload');
     }
@@ -171,7 +178,6 @@ export default function ScanPage() {
           });
           setRecommendations(treatment);
 
-          // Update the existing history document with treatment details
           if (user && firestore && currentDiagnosisDocId) {
             updateDocumentNonBlocking(doc(firestore, 'users', user.uid, 'diagnosisHistory', currentDiagnosisDocId), {
               organicTreatment: treatment.recommendations.find(r => r.type === 'organic')?.solutionName || '',
@@ -182,10 +188,9 @@ export default function ScanPage() {
           }
         } catch (error: any) {
           console.error("Failed to fetch recommendations", error);
-          const isQuotaError = error.message?.includes('quota') || error.message?.includes('429');
           toast({
             variant: "destructive",
-            title: isQuotaError ? t.errorQuota : t.errorGeneral,
+            title: isBusyError(error) ? t.errorQuota : t.errorGeneral,
           });
         } finally {
           setFetchingRecs(false);
@@ -193,7 +198,7 @@ export default function ScanPage() {
       };
       fetchRecs();
     }
-  }, [diagnosis, step, language, user, firestore, currentDiagnosisDocId, toast, t.errorQuota, t.errorGeneral]);
+  }, [diagnosis, step, language, user, firestore, currentDiagnosisDocId]);
 
   const speak = async (text: string, id: string) => {
     if (currentlySpeaking === id) {
@@ -350,7 +355,7 @@ export default function ScanPage() {
               >
                 <div className="w-16 h-16 rounded-full border-2 border-[#587e32]"></div>
               </Button>
-              <div className="w-16 h-16"></div> {/* Spacer for symmetry */}
+              <div className="w-16 h-16"></div> 
             </div>
             <canvas ref={canvasRef} className="hidden" />
           </div>

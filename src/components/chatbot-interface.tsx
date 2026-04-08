@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
@@ -60,7 +61,6 @@ export function ChatbotInterface({
   const recognitionRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll to bottom
   useEffect(() => {
     if (scrollRef.current) {
       const scrollContainer = scrollRef.current.querySelector('[data-radix-scroll-area-viewport]');
@@ -70,7 +70,6 @@ export function ChatbotInterface({
     }
   }, [messages, loading]);
 
-  // Initialize Speech Recognition
   useEffect(() => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognition) {
@@ -117,6 +116,15 @@ export function ChatbotInterface({
     }
   };
 
+  const isBusyError = (error: any) => {
+    const msg = error.message?.toLowerCase() || '';
+    return msg.includes('quota') || 
+           msg.includes('429') || 
+           msg.includes('503') || 
+           msg.includes('unavailable') ||
+           msg.includes('high demand');
+  };
+
   const sendMessage = async (text?: string) => {
     const messageText = text || input;
     if (!messageText.trim()) return;
@@ -138,12 +146,12 @@ export function ChatbotInterface({
 
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'bot', content: response.answer }]);
     } catch (error: any) {
-      const isQuotaError = error.message?.includes('quota') || error.message?.includes('429');
+      const isBusy = isBusyError(error);
       toast({
         variant: "destructive",
-        title: isQuotaError ? t.errorQuota : t.errorGeneral,
+        title: isBusy ? t.errorQuota : t.errorGeneral,
       });
-      setMessages(prev => [...prev, { id: (Date.now() + 2).toString(), role: 'bot', content: isQuotaError ? t.errorQuota : t.errorGeneral }]);
+      setMessages(prev => [...prev, { id: (Date.now() + 2).toString(), role: 'bot', content: isBusy ? t.errorQuota : t.errorGeneral }]);
     } finally {
       setLoading(false);
     }
