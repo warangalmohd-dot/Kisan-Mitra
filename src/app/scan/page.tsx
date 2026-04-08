@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
@@ -18,7 +19,7 @@ import { useUser, useFirestore, addDocumentNonBlocking, updateDocumentNonBlockin
 import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
-type ScanStep = 'upload' | 'live' | 'review' | 'analyzing' | 'result';
+type ScanStep = 'upload' | 'live' | 'review' | 'analyzing' | 'result' | 'error';
 
 export default function ScanPage() {
   const { language, t } = useLanguage();
@@ -32,6 +33,7 @@ export default function ScanPage() {
   const [recommendations, setRecommendations] = useState<GenerateTreatmentRecommendationsOutput | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [currentDiagnosisDocId, setCurrentDiagnosisDocId] = useState<string | null>(null);
+  const [errorType, setErrorType] = useState<'busy' | 'general'>('general');
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -111,7 +113,8 @@ export default function ScanPage() {
            msg.includes('429') || 
            msg.includes('503') || 
            msg.includes('unavailable') ||
-           msg.includes('high demand');
+           msg.includes('high demand') ||
+           msg.includes('overloaded');
   };
 
   const processImage = async () => {
@@ -158,11 +161,12 @@ export default function ScanPage() {
       setStep('result');
     } catch (error: any) {
       console.error("Diagnosis failed", error);
+      setErrorType(isBusyError(error) ? 'busy' : 'general');
+      setStep('error');
       toast({
         variant: "destructive",
         title: isBusyError(error) ? t.errorQuota : t.errorGeneral,
       });
-      setStep('upload');
     }
   };
 
@@ -422,6 +426,34 @@ export default function ScanPage() {
               <h3 className="text-3xl font-black text-[#facc15]">{t.analyzing}</h3>
               <p className="text-white/60 font-medium text-lg">{t.analyzingDesc}</p>
             </div>
+          </div>
+        )}
+
+        {step === 'error' && (
+          <div className="flex flex-col items-center justify-center min-h-[80vh] gap-8 p-8 text-center">
+             <div className="bg-red-50 p-10 rounded-[3rem]">
+                <AlertCircle className="h-24 w-24 text-red-500 mb-4 mx-auto" />
+                <h3 className="text-2xl font-black text-red-600 uppercase tracking-tight">{errorType === 'busy' ? t.errorQuota : t.errorGeneral}</h3>
+                <p className="text-gray-500 font-medium mt-2 max-w-xs mx-auto">
+                  {errorType === 'busy' ? 'Our AI is serving many farmers right now. Please wait a few seconds and try again.' : 'We encountered an unexpected issue while checking your plant.'}
+                </p>
+             </div>
+             <div className="flex flex-col w-full gap-3">
+               <Button 
+                className="w-full h-16 rounded-2xl bg-[#facc15] hover:bg-[#eab308] text-[#587e32] font-black text-xl gap-3 shadow-xl"
+                onClick={processImage}
+               >
+                 <RefreshCcw className="h-6 w-6" />
+                 Try Again
+               </Button>
+               <Button 
+                variant="outline" 
+                className="w-full h-16 rounded-2xl border-[#587e32]/20 font-black text-xl text-[#587e32]"
+                onClick={handleReset}
+               >
+                 Cancel
+               </Button>
+             </div>
           </div>
         )}
 

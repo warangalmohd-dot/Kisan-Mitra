@@ -122,7 +122,8 @@ export function ChatbotInterface({
            msg.includes('429') || 
            msg.includes('503') || 
            msg.includes('unavailable') ||
-           msg.includes('high demand');
+           msg.includes('high demand') ||
+           msg.includes('overloaded');
   };
 
   const sendMessage = async (text?: string) => {
@@ -147,11 +148,12 @@ export function ChatbotInterface({
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'bot', content: response.answer }]);
     } catch (error: any) {
       const isBusy = isBusyError(error);
+      const errorMsg = isBusy ? t.errorQuota : t.errorGeneral;
       toast({
         variant: "destructive",
-        title: isBusy ? t.errorQuota : t.errorGeneral,
+        title: errorMsg,
       });
-      setMessages(prev => [...prev, { id: (Date.now() + 2).toString(), role: 'bot', content: isBusy ? t.errorQuota : t.errorGeneral }]);
+      setMessages(prev => [...prev, { id: (Date.now() + 2).toString(), role: 'bot', content: errorMsg }]);
     } finally {
       setLoading(false);
     }
@@ -204,7 +206,7 @@ export function ChatbotInterface({
 
   const suggestionQuestions = {
     en: ["Is it safe to eat?", "Will it spread?", "Where to buy medicine?", "Home remedies?"],
-    hi: ["क्या यह खाने के लिए सुरक्षित है?", "क्या यह फैलेगा?", "दवा कहाँ से खरीदें?", "घरेलू उपचार?"],
+    hi: ["क्या यह खाने के लिए सुरक्षित है?", "क्या यह फैलेगा?", "दవా कहाँ से खरीदें?", "घरेलू उपचार?"],
     te: ["ఇది తినడం సురక్షితమేనా?", "ఇది వ్యాపిస్తుందా?", "మందులు ఎక్కడ కొనాలి?", "ఇంటి చిట్కాలు?"]
   };
 
@@ -222,7 +224,7 @@ export function ChatbotInterface({
                 </div>
                 <div className={`p-4 rounded-[1.8rem] max-w-[82%] shadow-sm ${msg.role === 'user' ? 'bg-[#587e32] text-white rounded-tr-none' : 'bg-muted/50 text-foreground rounded-tl-none border border-gray-100'}`}>
                   <p className="text-sm font-bold leading-relaxed">{msg.content}</p>
-                  {msg.role === 'bot' && (
+                  {msg.role === 'bot' && msg.id !== 'welcome' && (
                     <Button 
                       variant="ghost" 
                       size="icon" 

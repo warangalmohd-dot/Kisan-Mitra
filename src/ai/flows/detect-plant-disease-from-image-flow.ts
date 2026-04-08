@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A Genkit flow for detecting plant species and diseases from an image.
@@ -69,10 +70,15 @@ const detectPlantDiseaseFromImageFlow = ai.defineFlow(
     outputSchema: DetectPlantDiseaseFromImageOutputSchema,
   },
   async (input) => {
-    const { output } = await detectPlantDiseaseFromImagePrompt(input);
-    if (!output) {
-      throw new Error('No output received from the AI model.');
+    try {
+      const { output } = await detectPlantDiseaseFromImagePrompt(input);
+      if (!output) {
+        throw new Error('No output received from the AI model.');
+      }
+      return output;
+    } catch (error: any) {
+      console.error('Detection Flow Error:', error);
+      throw error; // Rethrow to be caught by client-side UI
     }
-    return output;
   }
 );
