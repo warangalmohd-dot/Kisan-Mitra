@@ -1,10 +1,9 @@
-
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, Camera, Upload, Loader2, Volume2, MessageSquare, AlertCircle, ShieldCheck, RefreshCcw, Check, Square, X } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, Loader2, Volume2, MessageSquare, AlertCircle, ShieldCheck, RefreshCcw, Check, Square, X, Leaf } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -132,12 +131,16 @@ export default function ScanPage() {
         const finalDiseaseName = result.translatedDiseaseName && language !== 'en'
           ? `${result.translatedDiseaseName} (${result.diseaseName})`
           : result.diseaseName;
+        
+        const finalPlantName = result.translatedPlantName && language !== 'en'
+          ? `${result.translatedPlantName} (${result.plantName})`
+          : result.plantName;
 
         const docRef = await addDocumentNonBlocking(collection(firestore, 'users', user.uid, 'diagnosisHistory'), {
           userId: user.uid,
           diagnosisDateTime: new Date().toISOString(),
           plantImageUrl: image,
-          cropType: "General Crop",
+          cropType: finalPlantName,
           diseaseName: finalDiseaseName,
           confidenceScore: result.confidenceScore,
           severityLevel: result.severityLevel,
@@ -170,7 +173,7 @@ export default function ScanPage() {
         try {
           const treatment = await generateTreatmentRecommendations({
             diseaseName: diagnosis.diseaseName,
-            cropType: "General Crop",
+            cropType: diagnosis.plantName,
             severityLevel: (diagnosis.severityLevel as any) === 'severe' ? 'high' : diagnosis.severityLevel as any,
             localWeatherConditions: "Hot and Humid",
             location: "Local Farm",
@@ -266,6 +269,27 @@ export default function ScanPage() {
         ? `${diagnosis.translatedDiseaseName} (${diagnosis.diseaseName})`
         : diagnosis.diseaseName)
     : '';
+
+  const displayPlantName = diagnosis
+    ? (diagnosis.translatedPlantName && language !== 'en'
+        ? `${diagnosis.translatedPlantName} (${diagnosis.plantName})`
+        : diagnosis.plantName)
+    : '';
+
+  const getFullDiagnosisVoiceText = () => {
+    if (!diagnosis || !recommendations) return "";
+    
+    const plant = diagnosis.translatedPlantName || diagnosis.plantName;
+    const disease = diagnosis.translatedDiseaseName || diagnosis.diseaseName;
+    
+    const introTemplates: Record<string, string> = {
+      en: `Your ${plant} has ${disease}.`,
+      hi: `आपके ${plant} में ${disease} की पहचान हुई है।`,
+      te: `మీ ${plant} లో ${disease} ఉన్నట్లు గుర్తించాము.`
+    };
+    
+    return `${introTemplates[language] || introTemplates.en} ${recommendations.generalAdvice}`;
+  };
 
   return (
     <div className={`min-h-screen ${step === 'review' || step === 'analyzing' || step === 'live' ? 'bg-black' : 'bg-[#fcfcf9]'} pb-24 transition-colors duration-300`}>
@@ -413,12 +437,21 @@ export default function ScanPage() {
                 </div>
               </div>
               <CardContent className="p-6">
-                <div className="flex justify-between items-start mb-6">
-                  <div className="space-y-1 flex-1">
-                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{t.diagnosis}</p>
-                    <h2 className="text-2xl font-black text-[#587e32] leading-tight">{displayDiseaseName}</h2>
+                <div className="flex justify-between items-start mb-6 gap-4">
+                  <div className="space-y-3 flex-1 min-w-0">
+                    <div>
+                      <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1 flex items-center gap-1">
+                        <Leaf className="h-2.5 w-2.5" />
+                        {t.plantName}
+                      </p>
+                      <h3 className="text-lg font-bold text-gray-700 leading-tight truncate">{displayPlantName}</h3>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">{t.diagnosis}</p>
+                      <h2 className="text-2xl font-black text-[#587e32] leading-tight">{displayDiseaseName}</h2>
+                    </div>
                   </div>
-                  <div className="text-right bg-[#587e32]/5 p-3 rounded-2xl border border-[#587e32]/10 ml-4">
+                  <div className="text-right bg-[#587e32]/5 p-3 rounded-2xl border border-[#587e32]/10 shrink-0">
                     <div className="text-[10px] font-black text-[#587e32] uppercase tracking-tighter">{t.confidence}</div>
                     <div className="text-2xl font-black text-[#587e32]">{(diagnosis.confidenceScore * 100).toFixed(0)}%</div>
                   </div>
@@ -433,7 +466,7 @@ export default function ScanPage() {
                   <div className="space-y-4">
                     <Button 
                       className={`w-full h-14 rounded-2xl gap-3 font-black shadow-lg border-none transition-all active:scale-95 ${currentlySpeaking === 'advice' ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-[#facc15] hover:bg-[#eab308] text-[#587e32]'}`}
-                      onClick={() => speak(recommendations.generalAdvice, 'advice')}
+                      onClick={() => speak(getFullDiagnosisVoiceText(), 'advice')}
                       disabled={isAudioLoading !== null && isAudioLoading !== 'advice'}
                     >
                       {isAudioLoading === 'advice' ? (
